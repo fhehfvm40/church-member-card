@@ -115,6 +115,14 @@ function applyIncomingState(data) {
   }
 }
 
+function getSupabaseHeaders(extra = {}) {
+  const headers = { apikey: sbKey, ...extra };
+  if (sbKey && !sbKey.startsWith('sb_publishable_')) {
+    headers.Authorization = `Bearer ${sbKey}`;
+  }
+  return headers;
+}
+
 async function pushSharedState() {
   const nextVersion = Date.now();
   syncVersion = Math.max(syncVersion + 1, nextVersion);
@@ -124,12 +132,10 @@ async function pushSharedState() {
     try {
       await fetch(`${sbUrl}/rest/v1/church_state?on_conflict=id`, {
         method: 'POST',
-        headers: {
-          apikey: sbKey,
-          Authorization: `Bearer ${sbKey}`,
+        headers: getSupabaseHeaders({
           'Content-Type': 'application/json',
           Prefer: 'resolution=merge-duplicates'
-        },
+        }),
         body: JSON.stringify({
           id: 'main',
           version: syncVersion,
@@ -161,10 +167,7 @@ async function pullSharedState(isInitial = false) {
   if (sbUrl && sbKey) {
     try {
       const res = await fetch(`${sbUrl}/rest/v1/church_state?id=eq.main&select=*`, {
-        headers: {
-          apikey: sbKey,
-          Authorization: `Bearer ${sbKey}`
-        }
+        headers: getSupabaseHeaders()
       });
       const rows = await res.json();
       const row = Array.isArray(rows) ? rows[0] : null;
