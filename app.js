@@ -1,17 +1,23 @@
 const STORAGE_KEY = 'grace_church_members_v2';
 const SCHEDULES_STORAGE_KEY = 'grace_church_schedules_v2';
 const TITLE_STORAGE_KEY = 'grace_church_title_v1';
-const CLOUD_DB_KEY = 'grace_church_cloud_db_v1';
+const CLOUD_SB_URL_KEY = 'grace_church_sb_url_v1';
+const CLOUD_SB_KEY_KEY = 'grace_church_sb_key_v1';
 const DEFAULT_APP_TITLE = '은혜교회 신상카드';
+const DEFAULT_SB_URL = '';
+const DEFAULT_SB_KEY = '';
 
-// Auto-connect if shared link ?db=... is opened
+// Auto-connect if shared link ?sb_url=...&sb_key=... is opened
 (function initCloudFromUrl() {
   try {
     const params = new URLSearchParams(window.location.search);
-    const dbParam = params.get('db');
-    if (dbParam && /^https:\/\/.+\.firebaseio\.com/i.test(dbParam.trim())) {
-      localStorage.setItem(CLOUD_DB_KEY, dbParam.trim().replace(/\/+$/, ''));
-      params.delete('db');
+    const sbUrl = params.get('sb_url');
+    const sbKey = params.get('sb_key');
+    if (sbUrl && sbKey && /^https:\/\/.+\.supabase\.co/i.test(sbUrl.trim())) {
+      localStorage.setItem(CLOUD_SB_URL_KEY, sbUrl.trim().replace(/\/+$/, ''));
+      localStorage.setItem(CLOUD_SB_KEY_KEY, sbKey.trim());
+      params.delete('sb_url');
+      params.delete('sb_key');
       const cleanUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
       window.history.replaceState({}, '', cleanUrl);
     }
@@ -19,11 +25,11 @@ const DEFAULT_APP_TITLE = '은혜교회 신상카드';
 })();
 
 let appTitle = localStorage.getItem(TITLE_STORAGE_KEY) || DEFAULT_APP_TITLE;
-let cloudDbUrl = (localStorage.getItem(CLOUD_DB_KEY) || '').replace(/\/+$/, '');
+let sbUrl = (localStorage.getItem(CLOUD_SB_URL_KEY) || DEFAULT_SB_URL).replace(/\/+$/, '');
+let sbKey = localStorage.getItem(CLOUD_SB_KEY_KEY) || DEFAULT_SB_KEY;
 let members = loadMembers();
 let schedules = loadSchedules();
 let syncVersion = 0;
-let cloudEventSource = null;
 
 // Calendar State
 const _now = new Date();
@@ -114,15 +120,27 @@ async function pushSharedState() {
   syncVersion = Math.max(syncVersion + 1, nextVersion);
   const payload = { version: syncVersion, appTitle, members, schedules };
 
-  if (cloudDbUrl) {
+  if (sbUrl && sbKey) {
     try {
-      await fetch(`${cloudDbUrl}/church_state.json`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+      await fetch(`${sbUrl}/rest/v1/church_state?on_conflict=id`, {
+        method: 'POST',
+        headers: {
+          apikey: sbKey,
+          Authorization: `Bearer ${sbKey}`,
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=merge-duplicates'
+        },
+        body: JSON.stringify({
+          id: 'main',
+          version: syncVersion,
+          app_title: appTitle,
+          members,
+          schedules,
+          updated_at: new Date().toISOString()
+        })
       });
     } catch (e) {
-      console.warn('Cloud sync push failed:', e);
+      console.warn('Supabase sync push failed:', e);
     }
   }
 
@@ -140,17 +158,28 @@ async function pushSharedState() {
 }
 
 async function pullSharedState(isInitial = false) {
-  if (cloudDbUrl) {
+  if (sbUrl && sbKey) {
     try {
-      const res = await fetch(`${cloudDbUrl}/church_state.json`);
-      const data = await res.json();
-      if (!data || !data.version) {
+      const res = await fetch(`${sbUrl}/rest/v1/church_state?id=eq.main&select=*`, {
+        headers: {
+          apikey: sbKey,
+          Authorization: `Bearer ${sbKey}`
+        }
+      });
+      const rows = await res.json();
+      const row = Array.isArray(rows) ? rows[0] : null;
+      if (!row || !row.version) {
         if (isInitial) pushSharedState();
       } else {
-        applyIncomingState(data);
+        applyIncomingState({
+          version: row.version,
+          appTitle: row.app_title,
+          members: row.members,
+          schedules: row.schedules
+        });
       }
     } catch (e) {
-      console.warn('Cloud sync pull failed:', e);
+      console.warn('Supabase sync pull failed:', e);
     }
     return;
   }
@@ -171,41 +200,20 @@ async function pullSharedState(isInitial = false) {
 function updateCloudUi() {
   const btn = document.getElementById('btnCloudSync');
   const banner = document.getElementById('cloudStatusBanner');
-  if (cloudDbUrl) {
-    btn.textContent = '🟢 클라우드 동기화됨';
+  if (sbUrl && sbKey) {
+    btn.textContent = '🟢 실시간 동기화됨';
     btn.classList.add('btn-cloud-connected');
     if (banner) {
       banner.classList.add('connected');
-      banner.innerHTML = `현재 상태: <b>클라우드 실시간 연결됨</b> (${escapeHtml(cloudDbUrl)})`;
+      banner.innerHTML = `현재 상태: <b>Supabase 실시간 연결됨</b> (${escapeHtml(sbUrl)})`;
     }
   } else {
     btn.textContent = '☁️ 실시간 동기화';
     btn.classList.remove('btn-cloud-connected');
     if (banner) {
       banner.classList.remove('connected');
-      banner.innerHTML = `현재 상태: <b>로컬 서버 동기화</b> (같은 PC/서버 내 실시간 반영)`;
+      banner.innerHTML = `현재 상태: <b>로컬 동기화</b> (Supabase 연결 시 모든 기기 실시간 공유)`;
     }
-  }
-}
-
-function startCloudRealtimeStream() {
-  if (cloudEventSource) {
-    cloudEventSource.close();
-    cloudEventSource = null;
-  }
-  if (!cloudDbUrl) return;
-  try {
-    cloudEventSource = new EventSource(`${cloudDbUrl}/church_state.json`);
-    const onCloudEvent = (ev) => {
-      try {
-        const parsed = JSON.parse(ev.data);
-        if (parsed && parsed.data) applyIncomingState(parsed.data);
-      } catch (e) {}
-    };
-    cloudEventSource.addEventListener('put', onCloudEvent);
-    cloudEventSource.addEventListener('patch', onCloudEvent);
-  } catch (e) {
-    console.warn('EventSource unavailable, using polling fallback:', e);
   }
 }
 
@@ -1146,42 +1154,45 @@ document.getElementById('formAddFamily').addEventListener('submit', (e) => {
   showToast('가족 구성원이 추가되었습니다.');
 });
 
-// Cloud Sync Modal
+// Cloud Sync Modal (Supabase)
 document.getElementById('btnCloudSync').addEventListener('click', () => {
-  document.getElementById('cloudDbUrlInput').value = cloudDbUrl;
+  document.getElementById('sbUrlInput').value = sbUrl;
+  document.getElementById('sbKeyInput').value = sbKey;
   updateCloudUi();
   document.getElementById('modalCloudSync').classList.remove('hidden');
 });
 
 document.getElementById('formCloudSync').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const val = document.getElementById('cloudDbUrlInput').value.trim().replace(/\/+$/, '');
-  if (!val) return showToast('Firebase Realtime Database URL을 입력해 주세요.');
-  cloudDbUrl = val;
-  localStorage.setItem(CLOUD_DB_KEY, cloudDbUrl);
+  const nextUrl = document.getElementById('sbUrlInput').value.trim().replace(/\/+$/, '');
+  const nextKey = document.getElementById('sbKeyInput').value.trim();
+  if (!nextUrl || !nextKey) return showToast('Supabase Project URL과 Anon Key를 모두 입력해 주세요.');
+  sbUrl = nextUrl;
+  sbKey = nextKey;
+  localStorage.setItem(CLOUD_SB_URL_KEY, sbUrl);
+  localStorage.setItem(CLOUD_SB_KEY_KEY, sbKey);
   updateCloudUi();
-  startCloudRealtimeStream();
   await pullSharedState(true);
   document.getElementById('modalCloudSync').classList.add('hidden');
-  showToast('클라우드 실시간 동기화가 연결되었습니다!');
+  showToast('Supabase 실시간 동기화가 연결되었습니다!');
 });
 
 document.getElementById('btnDisconnectCloud').addEventListener('click', () => {
-  cloudDbUrl = '';
-  localStorage.removeItem(CLOUD_DB_KEY);
-  if (cloudEventSource) {
-    cloudEventSource.close();
-    cloudEventSource = null;
-  }
-  document.getElementById('cloudDbUrlInput').value = '';
+  sbUrl = '';
+  sbKey = '';
+  localStorage.removeItem(CLOUD_SB_URL_KEY);
+  localStorage.removeItem(CLOUD_SB_KEY_KEY);
+  document.getElementById('sbUrlInput').value = '';
+  document.getElementById('sbKeyInput').value = '';
   updateCloudUi();
-  showToast('로컬 서버 동기화 모드로 전환되었습니다.');
+  showToast('로컬 동기화 모드로 전환되었습니다.');
 });
 
 document.getElementById('btnCopyShareLink').addEventListener('click', async () => {
-  const val = document.getElementById('cloudDbUrlInput').value.trim().replace(/\/+$/, '') || cloudDbUrl;
-  if (!val) return showToast('먼저 클라우드 DB 주소를 입력해 주세요.');
-  const shareUrl = `${window.location.origin}${window.location.pathname}?db=${encodeURIComponent(val)}`;
+  const u = document.getElementById('sbUrlInput').value.trim().replace(/\/+$/, '') || sbUrl;
+  const k = document.getElementById('sbKeyInput').value.trim() || sbKey;
+  if (!u || !k) return showToast('먼저 Supabase URL과 Anon Key를 입력해 주세요.');
+  const shareUrl = `${window.location.origin}${window.location.pathname}?sb_url=${encodeURIComponent(u)}&sb_key=${encodeURIComponent(k)}`;
   try {
     await navigator.clipboard.writeText(shareUrl);
     showToast('공유 링크가 복사되었습니다! 다른 기기에서 열면 자동 연결됩니다.');
@@ -1392,5 +1403,4 @@ updateCloudUi();
 renderMemberList();
 renderDetail();
 pullSharedState(true);
-startCloudRealtimeStream();
 setInterval(() => pullSharedState(false), 2000);
