@@ -769,6 +769,17 @@ input:focus, select:focus, textarea:focus {
   margin-top: 4px;
 }
 
+.date-select-group {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr 1fr;
+  gap: 6px;
+}
+
+.date-select-group select {
+  width: 100%;
+  padding: 9px 6px;
+}
+
 /* Family Tab */
 .family-head-banner {
   background: var(--accent-soft);
