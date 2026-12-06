@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=5" />
+  <link rel="stylesheet" href="styles.css?v=6" />
 </head>
 <body>
   <div class="app-shell">
@@ -36,7 +36,7 @@
       <div class="topbar-actions">
         <button type="button" id="btnOpenCalendar" class="btn btn-outline btn-sm">📅 심방 달력</button>
         <button type="button" id="btnCloudSync" class="btn btn-outline btn-sm" title="클라우드 실시간 동기화 설정">☁️ 실시간 동기화</button>
-        <button type="button" id="btnOpenSummaryPreview" class="btn btn-outline btn-sm">📄 1페이지 요약 PDF</button>
+        <button type="button" id="btnOpenSummaryPreview" class="btn btn-outline btn-sm">📄 PDF 미리보기</button>
         <button id="btnAddMember" class="btn btn-primary btn-sm">
           <span>+ 성도 등록</span>
         </button>
@@ -80,7 +80,7 @@
           <!-- Mobile Back Button -->
           <div class="mobile-nav no-print">
             <button id="btnMobileBack" class="btn btn-ghost btn-sm">← 목록으로</button>
-            <button id="btnPrintMobile" class="btn btn-outline btn-sm">인쇄 / PDF</button>
+            <button id="btnPrintMobile" class="btn btn-outline btn-sm">📄 PDF 미리보기</button>
           </div>
 
           <!-- Sticky Profile Header -->
@@ -366,18 +366,19 @@
     </div>
   </div>
 
-  <!-- Modal: PDF Summary Preview -->
+  <!-- Modal: PDF Preview -->
   <div id="modalPdfPreview" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="modalPdfTitle">
     <div class="modal-card modal-lg">
       <div class="modal-header">
-        <h3 id="modalPdfTitle">📄 1페이지 요약 PDF 미리보기</h3>
-        <div style="display:flex;align-items:center;gap:8px;">
-          <button type="button" id="btnDownloadSummaryPdf" class="btn btn-primary btn-sm">⬇️ PDF 다운로드</button>
-          <button class="btn-close" data-close-modal="modalPdfPreview" aria-label="닫기">✕</button>
-        </div>
+        <h3 id="modalPdfTitle">📄 PDF 미리보기</h3>
+        <button class="btn-close" data-close-modal="modalPdfPreview" aria-label="닫기">✕</button>
       </div>
       <div class="modal-body preview-body">
         <div id="pdfPreviewPaper" class="pdf-preview-paper"></div>
+      </div>
+      <div class="preview-footer">
+        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="modalPdfPreview">닫기</button>
+        <button type="button" id="btnDownloadSummaryPdf" class="btn btn-primary">⬇️ PDF 다운로드</button>
       </div>
     </div>
   </div>
@@ -482,7 +483,7 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <script src="data.js?v=6"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
