@@ -4,8 +4,8 @@ const TITLE_STORAGE_KEY = 'grace_church_title_v1';
 const CLOUD_SB_URL_KEY = 'grace_church_sb_url_v1';
 const CLOUD_SB_KEY_KEY = 'grace_church_sb_key_v1';
 const DEFAULT_APP_TITLE = '은혜교회 신상카드';
-const DEFAULT_SB_URL = '';
-const DEFAULT_SB_KEY = '';
+const DEFAULT_SB_URL = 'https://tntzgzknloafovcyzemx.supabase.co';
+const DEFAULT_SB_KEY = 'sb_publishable_ITa1-RjKqRgJZLBIpENaXg_vBnqhfqJ';
 
 // Auto-connect if shared link ?sb_url=...&sb_key=... is opened
 (function initCloudFromUrl() {
@@ -1155,7 +1155,12 @@ document.getElementById('formAddFamily').addEventListener('submit', (e) => {
 });
 
 // Cloud Sync Modal (Supabase)
-document.getElementById('btnCloudSync').addEventListener('click', () => {
+document.getElementById('btnCloudSync').addEventListener('click', async () => {
+  if (sbUrl && sbKey) {
+    await pullSharedState(true);
+    showToast('실시간 동기화 완료! (Supabase 연결됨)');
+    return;
+  }
   document.getElementById('sbUrlInput').value = sbUrl;
   document.getElementById('sbKeyInput').value = sbKey;
   updateCloudUi();
