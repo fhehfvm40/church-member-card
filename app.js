@@ -1066,6 +1066,20 @@ function openPdfPreviewModal() {
 
 document.getElementById('btnOpenSummaryPreview').addEventListener('click', openPdfPreviewModal);
 
+// Photo Zoom in PDF Preview
+document.getElementById('pdfPreviewPaper').addEventListener('click', (e) => {
+  const img = e.target.closest('.photo img');
+  if (!img || !img.src) return;
+  document.getElementById('photoZoomImg').src = img.src;
+  document.getElementById('modalPhotoZoom').classList.remove('hidden');
+});
+
+document.getElementById('modalPhotoZoom').addEventListener('click', (e) => {
+  if (e.target.id === 'modalPhotoZoom') {
+    document.getElementById('modalPhotoZoom').classList.add('hidden');
+  }
+});
+
 document.getElementById('btnDownloadSummaryPdf').addEventListener('click', async () => {
   const m = members.find(x => x.id === selectedId) || members[0];
   if (!m) return;
