@@ -1453,16 +1453,67 @@ input:focus, select:focus, textarea:focus {
 
   .pdf-preview-paper {
     padding: 12px;
-    font-size: 0.78rem;
+    font-size: 0.8rem;
+  }
+
+  .pdf-preview-paper .hdr {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .pdf-preview-paper .hdr h1 {
+    font-size: 1.12rem;
   }
 
   .pdf-preview-paper .top {
     flex-direction: column;
+    align-items: stretch;
   }
 
   .pdf-preview-paper .photo {
-    width: 64px;
-    height: 80px;
+    width: 68px;
+    height: 84px;
+    margin: 0 auto;
+  }
+
+  .pdf-preview-paper table,
+  .pdf-preview-paper tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .pdf-preview-paper tr {
+    display: grid;
+    grid-template-columns: 92px 1fr;
+    border-bottom: 1px solid #d5dce6;
+  }
+
+  .pdf-preview-paper th,
+  .pdf-preview-paper td {
+    display: block;
+    width: 100% !important;
+    border: none;
+    border-top: 1px solid #e6ebf2;
+    padding: 6px 8px;
+    word-break: break-word;
+  }
+
+  .pdf-preview-paper th {
+    border-right: 1px solid #d5dce6;
+    font-size: 0.76rem;
+  }
+
+  .preview-body {
+    padding: 10px;
+  }
+
+  #modalPdfPreview .modal-header {
+    padding: 12px 14px;
+    gap: 8px;
+  }
+
+  #modalPdfPreview .modal-header h3 {
+    font-size: 0.92rem;
   }
 }
 
