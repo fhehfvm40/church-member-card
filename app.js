@@ -490,7 +490,45 @@ function openBasicEdit(m) {
 
 function renderFamilyTab(m) {
   const banner = document.getElementById('familyHeadBanner');
-  banner.textContent = `🏠 소속 가정: ${m.householdName || m.name + ' 가정'} ${m.isHouseholdHead ? '(세대주)' : ''}`;
+  const formEl = document.getElementById('familyHeadForm');
+  banner.classList.remove('hidden');
+  formEl.classList.add('hidden');
+  banner.innerHTML = `
+    <span>🏠 소속 가정: ${escapeHtml(m.householdName || m.name + ' 가정')} ${m.isHouseholdHead ? '(세대주)' : ''}</span>
+    <button type="button" id="btnEditHousehold" class="btn btn-outline btn-xs no-print">수정</button>
+  `;
+
+  document.getElementById('btnEditHousehold').addEventListener('click', () => {
+    banner.classList.add('hidden');
+    formEl.classList.remove('hidden');
+    formEl.innerHTML = `
+      <div class="form-row-2">
+        <label>소속 가정명
+          <input type="text" name="householdName" value="${escapeHtml(m.householdName || m.name + ' 가정')}" required />
+        </label>
+        <label style="justify-content:flex-end;">
+          <span style="display:flex;align-items:center;gap:6px;padding:9px 0;">
+            <input type="checkbox" name="isHouseholdHead" ${m.isHouseholdHead ? 'checked' : ''} style="width:16px;height:16px;margin:0;" />
+            세대주 여부
+          </span>
+        </label>
+      </div>
+      <div class="inline-actions">
+        <button type="button" id="btnCancelHousehold" class="btn btn-ghost btn-xs">취소</button>
+        <button type="submit" class="btn btn-primary btn-xs">저장</button>
+      </div>
+    `;
+    document.getElementById('btnCancelHousehold').addEventListener('click', () => renderFamilyTab(m));
+    formEl.onsubmit = (e) => {
+      e.preventDefault();
+      const fd = new FormData(formEl);
+      m.householdName = fd.get('householdName').trim() || `${m.name} 가정`;
+      m.isHouseholdHead = fd.get('isHouseholdHead') === 'on';
+      saveMembers();
+      renderFamilyTab(m);
+      showToast('소속 가정 정보가 저장되었습니다.');
+    };
+  });
 
   const listEl = document.getElementById('familyList');
   const fam = m.family || [];
@@ -502,16 +540,12 @@ function renderFamilyTab(m) {
 
   listEl.innerHTML = fam.map((f, idx) => {
     const linked = f.linkedId ? members.find(x => x.id === f.linkedId) : null;
-    const clickableCls = linked ? 'clickable' : '';
-    const moveHint = linked ? `<span class="info-sub">카드 바로가기 →</span>` : '';
-
     return `
-      <div class="family-card ${clickableCls}" ${linked ? `data-goto="${linked.id}"` : ''}>
+      <div class="family-card">
         <button type="button" class="btn-inline-del no-print" data-del-family="${idx}" title="가족 연결 삭제">✕</button>
         <div class="family-rel">${escapeHtml(f.relation)}</div>
         <div class="family-name">${escapeHtml(linked ? linked.name : f.name)}</div>
         <div class="family-status">${escapeHtml(f.faithStatus)}</div>
-        ${moveHint}
       </div>
     `;
   }).join('');
@@ -928,26 +962,17 @@ document.getElementById('btnConfirmDeleteMember').addEventListener('click', () =
   showToast(`${removed.name} 성도님 카드가 삭제되었습니다.`);
 });
 
-// Family Navigation & Delete
+// Family Delete
 document.getElementById('familyList').addEventListener('click', (e) => {
   const delBtn = e.target.closest('button[data-del-family]');
-  if (delBtn) {
-    e.stopPropagation();
-    const m = members.find(x => x.id === selectedId);
-    const idx = parseInt(delBtn.dataset.delFamily, 10);
-    if (!m || Number.isNaN(idx)) return;
-    m.family.splice(idx, 1);
-    saveMembers();
-    renderFamilyTab(m);
-    showToast('가족 구성원이 삭제되었습니다.');
-    return;
-  }
-  const card = e.target.closest('.family-card[data-goto]');
-  if (!card) return;
-  selectedId = card.dataset.goto;
-  renderMemberList();
-  renderDetail();
-  showToast('가족 신상카드로 이동했습니다.');
+  if (!delBtn) return;
+  const m = members.find(x => x.id === selectedId);
+  const idx = parseInt(delBtn.dataset.delFamily, 10);
+  if (!m || Number.isNaN(idx)) return;
+  m.family.splice(idx, 1);
+  saveMembers();
+  renderFamilyTab(m);
+  showToast('가족 구성원이 삭제되었습니다.');
 });
 
 // Pinned Prayer Edit
@@ -1142,7 +1167,7 @@ document.getElementById('formAddMember').addEventListener('submit', (e) => {
     anniversary: '',
     emergencyContact: '',
     isHouseholdHead: true,
-    householdName: `${fd.get('name').trim()} 가정`,
+    householdName: (fd.get('householdName') || '').trim() || `${fd.get('name').trim()} 가정`,
     family: [],
     registeredDate: new Date().toISOString().slice(0, 10),
     registerType: isNew ? '새가족' : '기존교인',
