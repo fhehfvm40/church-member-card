@@ -969,8 +969,10 @@ document.getElementById('btnDownloadSummaryPdf').addEventListener('click', async
     a.remove();
     showToast(`PDF 저장 완료: ${data.filename}`);
   } catch (err) {
-    console.error(err);
-    showToast('PDF 생성 중 오류가 발생했습니다.');
+    console.warn('Server PDF export unavailable, falling back to browser print:', err);
+    document.getElementById('modalPdfPreview').classList.add('hidden');
+    showToast('브라우저 인쇄 창에서 "PDF로 저장"을 선택해 주세요.');
+    window.print();
   }
 });
 
