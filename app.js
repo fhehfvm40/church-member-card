@@ -734,7 +734,7 @@ async function handlePrint() {
   }
 }
 document.getElementById('btnPrint').addEventListener('click', handlePrint);
-document.getElementById('btnPrintMobile').addEventListener('click', handlePrint);
+document.getElementById('btnPrintMobile').addEventListener('click', openPdfPreviewModal);
 
 // Avatar Upload (with automatic canvas compression for mobile photos)
 function compressAvatarImage(file, maxSize = 320) {
@@ -961,8 +961,8 @@ document.getElementById('visitTimeline').addEventListener('change', (e) => {
   showToast(v.answered ? '기도 응답으로 체크되었습니다! 🙏' : '응답 체크가 해제되었습니다.');
 });
 
-// Summary PDF Preview Modal
-document.getElementById('btnOpenSummaryPreview').addEventListener('click', () => {
+// PDF Preview Modal
+function openPdfPreviewModal() {
   const m = members.find(x => x.id === selectedId) || members[0];
   const paper = document.getElementById('pdfPreviewPaper');
   if (!m) {
@@ -971,7 +971,9 @@ document.getElementById('btnOpenSummaryPreview').addEventListener('click', () =>
     paper.innerHTML = buildMemberPdfBody(m);
   }
   document.getElementById('modalPdfPreview').classList.remove('hidden');
-});
+}
+
+document.getElementById('btnOpenSummaryPreview').addEventListener('click', openPdfPreviewModal);
 
 document.getElementById('btnDownloadSummaryPdf').addEventListener('click', async () => {
   const m = members.find(x => x.id === selectedId) || members[0];
