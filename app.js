@@ -1,5 +1,5 @@
-const STORAGE_KEY = 'grace_church_members_v1';
-const SCHEDULES_STORAGE_KEY = 'grace_church_schedules_v1';
+const STORAGE_KEY = 'grace_church_members_v2';
+const SCHEDULES_STORAGE_KEY = 'grace_church_schedules_v2';
 const TITLE_STORAGE_KEY = 'grace_church_title_v1';
 const CLOUD_DB_KEY = 'grace_church_cloud_db_v1';
 const DEFAULT_APP_TITLE = '은혜교회 신상카드';
