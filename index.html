@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="stylesheet" href="styles.css?v=5" />
 </head>
 <body>
   <div class="app-shell">
@@ -235,6 +235,18 @@
         <button class="btn-close" data-close-modal="modalAddMember" aria-label="닫기">✕</button>
       </div>
       <form id="formAddMember" class="modal-body">
+        <div class="add-avatar-row">
+          <label class="avatar-wrap" title="사진 선택 또는 변경">
+            <div class="avatar" id="addAvatarPreview">사진</div>
+            <span class="avatar-edit-badge">선택</span>
+            <input type="file" id="addAvatarInput" accept="image/*" class="avatar-file-input" />
+          </label>
+          <div class="add-avatar-info">
+            <strong>프로필 사진 (선택)</strong>
+            <span>터치하여 카메라 촬영 또는 앨범에서 사진을 선택하세요.</span>
+            <button type="button" id="btnClearAddAvatar" class="btn btn-ghost btn-xs hidden" style="align-self:flex-start;margin-top:4px;">사진 지우기</button>
+          </div>
+        </div>
         <div class="form-row-2">
           <label>이름 *
             <input type="text" name="name" required placeholder="홍길동" />
@@ -470,7 +482,7 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=4"></script>
-  <script src="app.js?v=4"></script>
+  <script src="data.js?v=5"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
