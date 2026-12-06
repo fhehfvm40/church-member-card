@@ -409,7 +409,18 @@ body {
 
 .avatar-wrap {
   position: relative;
+  display: inline-block;
   cursor: pointer;
+}
+
+.avatar-file-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 2;
 }
 
 .avatar {
