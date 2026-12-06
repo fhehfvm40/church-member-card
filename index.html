@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>은혜교회 교적 · 신상카드</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#274472" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar no-print">
+      <div class="topbar-brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2v20M5 9h14" />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title-row" id="brandTitleView">
+            <h1 id="appTitleText">은혜교회 신상카드</h1>
+            <button type="button" id="btnEditAppTitle" class="btn-inline-del" title="교회/카드 제목 수정">✏️</button>
+          </div>
+          <form id="brandTitleForm" class="brand-title-form hidden">
+            <input type="text" id="appTitleInput" maxlength="30" required />
+            <button type="submit" class="btn btn-primary btn-xs">저장</button>
+            <button type="button" id="btnCancelAppTitle" class="btn btn-ghost btn-xs">취소</button>
+          </form>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" id="btnOpenCalendar" class="btn btn-outline btn-sm">📅 심방 달력</button>
+        <button type="button" id="btnCloudSync" class="btn btn-outline btn-sm" title="클라우드 실시간 동기화 설정">☁️ 실시간 동기화</button>
+        <button type="button" id="btnOpenSummaryPreview" class="btn btn-outline btn-sm">📄 1페이지 요약 PDF</button>
+        <button id="btnAddMember" class="btn btn-primary btn-sm">
+          <span>+ 성도 등록</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Split Layout -->
+    <main class="workspace">
+      <!-- Left Sidebar: Member Directory & Filters -->
+      <aside class="directory-panel no-print" id="directoryPanel">
+        <div class="directory-controls">
+          <div class="search-box">
+            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="search" id="searchInput" placeholder="이름, 직분, 봉사, 직업 검색..." />
+          </div>
+
+          <div class="filter-only-visit">
+            <label class="visit-filter-check">
+              <input type="checkbox" id="chkFilterNeedsVisit" />
+              <span>심방 필요만 보기</span>
+              <span class="chip-count" id="countNeedsVisit">0</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="member-list" id="memberList" role="list">
+          <!-- Rendered by JS -->
+        </div>
+      </aside>
+
+      <!-- Right Detail Panel: Selected Member Card -->
+      <section class="detail-panel" id="detailPanel">
+        <div id="detailEmpty" class="empty-state hidden">
+          <p>왼쪽 목록에서 성도를 선택하거나 새 성도를 등록해 주세요.</p>
+        </div>
+
+        <div id="detailContent" class="card-container">
+          <!-- Mobile Back Button -->
+          <div class="mobile-nav no-print">
+            <button id="btnMobileBack" class="btn btn-ghost btn-sm">← 목록으로</button>
+            <button id="btnPrintMobile" class="btn btn-outline btn-sm">인쇄 / PDF</button>
+          </div>
+
+          <!-- Sticky Profile Header -->
+          <div class="profile-header">
+            <div class="profile-identity">
+              <div class="avatar-wrap" id="avatarWrap" title="클릭하여 사진 변경">
+                <div class="avatar" id="profileAvatar">김</div>
+                <span class="avatar-edit-badge no-print">변경</span>
+                <input type="file" id="avatarInput" accept="image/*" class="hidden" />
+              </div>
+              <div class="profile-meta">
+                <div class="name-row">
+                  <h2 id="profileName">김은혜</h2>
+                  <span class="role-badge" id="profileRole">권사</span>
+                  <span class="gender-tag" id="profileGender">여</span>
+                  <span class="newcomer-badge hidden" id="profileNewcomer">새가족</span>
+                </div>
+                <div class="birthday-row" id="profileBirthdayBadge"></div>
+              </div>
+            </div>
+
+            <div class="profile-actions no-print">
+              <label class="visit-need-toggle" title="심방 필요 대상자로 표시">
+                <input type="checkbox" id="chkNeedsVisit" />
+                <span>심방 필요</span>
+              </label>
+              <a id="btnCall" href="#" class="action-pill action-call">
+                <span>📞 전화</span>
+              </a>
+              <a id="btnSms" href="#" class="action-pill action-sms">
+                <span>💬 문자</span>
+              </a>
+              <button id="btnCopyAddr" class="action-pill action-addr">
+                <span>📍 주소복사</span>
+              </button>
+              <button id="btnPrint" class="action-pill action-print desktop-only">
+                <span>🖨️ 인쇄/PDF</span>
+              </button>
+              <button id="btnDeleteMember" class="action-pill action-delete" title="성도 카드 삭제">
+                <span>🗑️ 삭제</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 4 Tabs Navigation -->
+          <nav class="card-tabs no-print" role="tablist" aria-label="신상카드 상세 탭">
+            <button class="tab-btn active" data-tab="basic" role="tab" aria-selected="true">① 기본·연락처</button>
+            <button class="tab-btn" data-tab="family" role="tab" aria-selected="false">② 가족 관계</button>
+            <button class="tab-btn" data-tab="faith" role="tab" aria-selected="false">③ 봉사 부서</button>
+            <button class="tab-btn" data-tab="visitation" role="tab" aria-selected="false">④ 심방·기도제목</button>
+          </nav>
+
+          <!-- Tab Panels -->
+          <div class="tab-panels">
+            <!-- Tab 1: Basic & Contact -->
+            <div class="tab-panel active" id="tab-basic">
+              <div class="section-header no-print">
+                <h3>기본 인적사항 및 연락처</h3>
+                <button id="btnEditBasic" class="btn btn-outline btn-xs">수정</button>
+              </div>
+              <div id="basicView" class="info-grid"></div>
+              <form id="basicForm" class="edit-form hidden"></form>
+            </div>
+
+            <!-- Tab 2: Family Links -->
+            <div class="tab-panel" id="tab-family">
+              <div class="section-header no-print">
+                <div>
+                  <h3>가족 구성원 연결</h3>
+                  <p class="section-desc">가족 이름을 클릭하면 해당 성도의 신상카드로 바로 이동합니다.</p>
+                </div>
+                <button id="btnAddFamily" class="btn btn-outline btn-xs">+ 가족 추가</button>
+              </div>
+              <div id="familyHeadBanner" class="family-head-banner"></div>
+              <div id="familyList" class="family-grid"></div>
+            </div>
+
+            <!-- Tab 3: Ministry -->
+            <div class="tab-panel" id="tab-faith">
+              <div class="section-header no-print">
+                <h3>봉사 부서</h3>
+                <button id="btnEditFaith" class="btn btn-outline btn-xs">수정</button>
+              </div>
+              <div id="faithView" class="faith-layout"></div>
+              <form id="faithForm" class="edit-form hidden"></form>
+            </div>
+
+            <!-- Tab 4: Visitation & Prayer Timeline -->
+            <div class="tab-panel" id="tab-visitation">
+              <div class="pinned-prayer-box" id="pinnedPrayerBox">
+                <div class="pinned-header">
+                  <span>📌 고정 기도제목</span>
+                  <button id="btnEditPinnedPrayer" class="btn btn-ghost btn-xs no-print">수정</button>
+                </div>
+                <p id="pinnedPrayerText" class="pinned-text"></p>
+                <div id="pinnedPrayerEdit" class="hidden no-print">
+                  <textarea id="pinnedPrayerInput" rows="2"></textarea>
+                  <div class="inline-actions">
+                    <button type="button" id="btnCancelPinned" class="btn btn-ghost btn-xs">취소</button>
+                    <button type="button" id="btnSavePinned" class="btn btn-primary btn-xs">저장</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="section-header no-print" style="margin-top: 18px;">
+                <h3>심방 · 상담 타임라인</h3>
+                <button id="btnToggleVisitForm" class="btn btn-primary btn-xs">+ 심방 기록 추가</button>
+              </div>
+
+              <form id="visitForm" class="visit-form hidden no-print">
+                <div class="form-row-2">
+                  <label>날짜
+                    <input type="date" id="visitDate" required />
+                  </label>
+                  <label>심방 구분
+                    <select id="visitType">
+                      <option value="가정심방">가정심방</option>
+                      <option value="전화심방">전화심방</option>
+                      <option value="커피·만남">커피·만남</option>
+                      <option value="병원심방">병원심방</option>
+                    </select>
+                  </label>
+                </div>
+                <label>심방자 (기록자)
+                  <input type="text" id="visitAuthor" value="이목자 순장" required />
+                </label>
+                <label>심방 내용 및 메모
+                  <textarea id="visitNote" rows="2" placeholder="나눈 이야기, 근황, 특이사항을 기록하세요" required></textarea>
+                </label>
+                <label>기도제목
+                  <input type="text" id="visitPrayer" placeholder="함께 기도할 제목을 입력하세요" />
+                </label>
+                <div class="inline-actions">
+                  <button type="button" id="btnCancelVisit" class="btn btn-ghost btn-sm">취소</button>
+                  <button type="submit" class="btn btn-primary btn-sm">기록 저장</button>
+                </div>
+              </form>
+
+              <div id="visitTimeline" class="timeline"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal: Add New Member -->
+  <div id="modalAddMember" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="modalAddTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalAddTitle">새 성도 / 새가족 등록</h3>
+        <button class="btn-close" data-close-modal="modalAddMember" aria-label="닫기">✕</button>
+      </div>
+      <form id="formAddMember" class="modal-body">
+        <div class="form-row-2">
+          <label>이름 *
+            <input type="text" name="name" required placeholder="홍길동" />
+          </label>
+          <label>직분
+            <select name="role">
+              <option value="성도">성도</option>
+              <option value="집사">집사</option>
+              <option value="청년">청년</option>
+              <option value="학생">학생</option>
+            </select>
+          </label>
+        </div>
+        <div class="form-row-2">
+          <label>성별
+            <select name="gender">
+              <option value="여">여</option>
+              <option value="남">남</option>
+            </select>
+          </label>
+          <label>연락처 *
+            <input type="tel" name="phone" required placeholder="010-1234-5678" />
+          </label>
+        </div>
+        <div class="form-row-3">
+          <label>생년월일
+            <input type="date" name="birthDate" />
+          </label>
+          <label>양력/음력
+            <select name="birthType">
+              <option value="양력">양력</option>
+              <option value="음력">음력</option>
+            </select>
+          </label>
+          <label>구분
+            <select name="isNewcomer">
+              <option value="false">기존 교인</option>
+              <option value="true">새가족</option>
+            </select>
+          </label>
+        </div>
+        <div class="form-row-2">
+          <label>현주소
+            <input type="text" name="address" placeholder="예: 서울시 서초구 반포대로 123" />
+          </label>
+          <label>구원 생년월일
+            <input type="date" name="salvationDate" />
+          </label>
+        </div>
+        <label>기도제목 / 메모
+          <textarea name="pinnedPrayer" rows="2" placeholder="첫 방문 기도제목 또는 메모"></textarea>
+        </label>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="modalAddMember">취소</button>
+          <button type="submit" class="btn btn-primary">등록하기</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Add Family Member -->
+  <div id="modalAddFamily" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="modalFamilyTitle">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3 id="modalFamilyTitle">가족 구성원 추가</h3>
+        <button class="btn-close" data-close-modal="modalAddFamily" aria-label="닫기">✕</button>
+      </div>
+      <form id="formAddFamily" class="modal-body">
+        <label>관계 *
+          <select name="relation" required>
+            <option value="배우자">배우자</option>
+            <option value="자녀">자녀</option>
+            <option value="부친">부친</option>
+            <option value="모친">모친</option>
+            <option value="형제·자매">형제·자매</option>
+          </select>
+        </label>
+        <label>기존 등록 교인에서 연결 (선택)
+          <select name="linkedId" id="familyMemberSelect">
+            <option value="">-- 직접 입력 (비신자 / 타교회 / 미등록) --</option>
+          </select>
+        </label>
+        <div id="familyManualFields">
+          <label>이름 *
+            <input type="text" name="name" placeholder="가족 성함" />
+          </label>
+          <label>신앙 상태
+            <select name="faithStatus">
+              <option value="본교회 출석">본교회 출석</option>
+              <option value="타교회 출석">타교회 출석</option>
+              <option value="비신자 (중보대상)">비신자 (중보대상)</option>
+            </select>
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="modalAddFamily">취소</button>
+          <button type="submit" class="btn btn-primary">추가하기</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Confirm Delete Member -->
+  <div id="modalConfirmDelete" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="modalDeleteTitle">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3 id="modalDeleteTitle">성도 카드 삭제</h3>
+        <button class="btn-close" data-close-modal="modalConfirmDelete" aria-label="닫기">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="deleteConfirmMsg" style="margin: 0; font-size: 0.92rem;"></p>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="modalConfirmDelete">취소</button>
+          <button type="button" id="btnConfirmDeleteMember" class="btn btn-danger">삭제하기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: PDF Summary Preview -->
+  <div id="modalPdfPreview" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="modalPdfTitle">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3 id="modalPdfTitle">📄 1페이지 요약 PDF 미리보기</h3>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button type="button" id="btnDownloadSummaryPdf" class="btn btn-primary btn-sm">⬇️ PDF 다운로드</button>
+          <button class="btn-close" data-close-modal="modalPdfPreview" aria-label="닫기">✕</button>
+        </div>
+      </div>
+      <div class="modal-body preview-body">
+        <div id="pdfPreviewPaper" class="pdf-preview-paper"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Cloud Real-Time Sync -->
+  <div id="modalCloudSync" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="modalCloudTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalCloudTitle">☁️ 다중 기기 실시간 동기화 설정</h3>
+        <button class="btn-close" data-close-modal="modalCloudSync" aria-label="닫기">✕</button>
+      </div>
+      <form id="formCloudSync" class="modal-body">
+        <div id="cloudStatusBanner" class="cloud-status-banner">
+          현재 상태: <b>로컬 서버 동기화</b> (같은 PC/서버 내 실시간 반영)
+        </div>
+        <label>클라우드 DB 주소 (Firebase Realtime Database URL)
+          <input type="url" id="cloudDbUrlInput" placeholder="https://example-default-rtdb.firebaseio.com" />
+        </label>
+        <div class="cloud-guide">
+          <b>외부 스마트폰·다른 PC와 동시 수정 연결 방법 (무료)</b>
+          <ol>
+            <li><a href="https://console.firebase.google.com/" target="_blank" rel="noopener">Firebase 콘솔</a>에서 프로젝트 생성 → <b>Realtime Database</b> 만들기 (테스트 모드)</li>
+            <li>생성된 <code>https://...firebaseio.com</code> 주소를 위에 붙여넣고 <b>[연결 및 동기화]</b> 클릭</li>
+            <li><b>[공유 링크 복사]</b>를 눌러 구역장·교역자에게 카톡으로 보내면 별도 설정 없이 즉시 동시 수정됩니다.</li>
+          </ol>
+        </div>
+        <div class="modal-footer" style="justify-content: space-between; flex-wrap: wrap;">
+          <div style="display:flex;gap:6px;">
+            <button type="button" id="btnDisconnectCloud" class="btn btn-ghost btn-sm">로컬로 전환</button>
+            <button type="button" id="btnCopyShareLink" class="btn btn-outline btn-sm">🔗 공유 링크 복사</button>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm">연결 및 동기화</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Visitation Calendar -->
+  <div id="modalCalendar" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="modalCalTitle">
+    <div class="modal-card modal-xl">
+      <div class="modal-header">
+        <h3 id="modalCalTitle">📅 심방 일정 달력 (공유)</h3>
+        <button class="btn-close" data-close-modal="modalCalendar" aria-label="닫기">✕</button>
+      </div>
+      <div class="modal-body calendar-layout">
+        <div class="calendar-main">
+          <div class="cal-nav">
+            <div class="cal-nav-btns">
+              <button type="button" id="btnCalPrev" class="btn btn-outline btn-xs">◀</button>
+              <button type="button" id="btnCalToday" class="btn btn-ghost btn-xs">오늘</button>
+              <button type="button" id="btnCalNext" class="btn btn-outline btn-xs">▶</button>
+            </div>
+            <h4 id="calMonthLabel" class="cal-month-label">2026년 12월</h4>
+          </div>
+          <div class="cal-weekdays">
+            <span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span>
+          </div>
+          <div id="calGrid" class="cal-grid"></div>
+        </div>
+
+        <div class="calendar-side">
+          <div class="cal-side-header">
+            <h4 id="calSelectedDateLabel">2026-12-06 일정</h4>
+            <button type="button" id="btnToggleCalForm" class="btn btn-primary btn-xs">+ 일정 추가</button>
+          </div>
+
+          <form id="calScheduleForm" class="visit-form hidden" style="margin-bottom:12px;">
+            <div class="form-row-2">
+              <label>시간
+                <input type="time" id="calTime" value="14:00" />
+              </label>
+              <label>구분
+                <select id="calType">
+                  <option value="가정심방">가정심방</option>
+                  <option value="전화심방">전화심방</option>
+                  <option value="커피·만남">커피·만남</option>
+                  <option value="병원심방">병원심방</option>
+                </select>
+              </label>
+            </div>
+            <label>대상 성도 *
+              <select id="calMemberSelect" required></select>
+            </label>
+            <label>담당자 (심방자)
+              <input type="text" id="calAuthor" value="이목자 순장" required />
+            </label>
+            <label>메모
+              <input type="text" id="calNote" placeholder="심방 장소 또는 참고 내용" />
+            </label>
+            <div class="inline-actions">
+              <button type="button" id="btnCancelCalForm" class="btn btn-ghost btn-xs">취소</button>
+              <button type="submit" class="btn btn-primary btn-xs">일정 저장</button>
+            </div>
+          </form>
+
+          <div id="calDayEvents" class="cal-day-events"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
