@@ -1,0 +1,8 @@
+{
+  "name": "은혜교회 교적 · 신상카드",
+  "short_name": "교인신상카드",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f5f8",
+  "theme_color": "#274472"
+}
