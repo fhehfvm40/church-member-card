@@ -429,7 +429,8 @@ function openBasicEdit(m) {
   formEl.innerHTML = `
     <div class="form-row-2">
       <label>생년월일
-        <input type="date" name="birthDate" value="${escapeHtml(m.birthDate || '')}" />
+        <div class="date-select-group" id="editBirthDateGroup"></div>
+        <input type="hidden" name="birthDate" id="editBirthDateHidden" value="${escapeHtml(m.birthDate || '')}" />
       </label>
       <label>양력 / 음력
         <select name="birthType">
@@ -451,13 +452,25 @@ function openBasicEdit(m) {
         <input type="text" name="address" value="${escapeHtml(m.address || '')}" />
       </label>
       <label>구원 생년월일
-        <input type="date" name="salvationDate" value="${escapeHtml(m.salvationDate || '')}" />
+        <div class="date-select-group" id="editSalvationDateGroup"></div>
+        <input type="hidden" name="salvationDate" id="editSalvationDateHidden" value="${escapeHtml(m.salvationDate || '')}" />
       </label>
     </div>
     <div class="inline-actions">
       <button type="submit" class="btn btn-primary btn-sm">저장하기</button>
     </div>
   `;
+
+  mountDateSelects(
+    document.getElementById('editBirthDateGroup'),
+    document.getElementById('editBirthDateHidden'),
+    m.birthDate || ''
+  );
+  mountDateSelects(
+    document.getElementById('editSalvationDateGroup'),
+    document.getElementById('editSalvationDateHidden'),
+    m.salvationDate || ''
+  );
 
   formEl.onsubmit = (e) => {
     e.preventDefault();
@@ -601,6 +614,48 @@ function escapeHtml(str) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+// Easy Year / Month / Day Date Selectors (for birthDate & salvationDate)
+function mountDateSelects(container, hiddenInput, initialValue = '') {
+  if (!container) return;
+  const [initY = '', initM = '', initD = ''] = (initialValue || '').split('-');
+  const currentYear = new Date().getFullYear();
+
+  let yOpts = `<option value="">연도</option>`;
+  for (let y = currentYear; y >= 1925; y--) {
+    yOpts += `<option value="${y}" ${String(y) === initY ? 'selected' : ''}>${y}년</option>`;
+  }
+
+  let mOpts = `<option value="">월</option>`;
+  for (let m = 1; m <= 12; m++) {
+    const mm = String(m).padStart(2, '0');
+    mOpts += `<option value="${mm}" ${mm === initM ? 'selected' : ''}>${m}월</option>`;
+  }
+
+  let dOpts = `<option value="">일</option>`;
+  for (let d = 1; d <= 31; d++) {
+    const dd = String(d).padStart(2, '0');
+    dOpts += `<option value="${dd}" ${dd === initD ? 'selected' : ''}>${d}일</option>`;
+  }
+
+  container.innerHTML = `
+    <select data-part="y" aria-label="연도">${yOpts}</select>
+    <select data-part="m" aria-label="월">${mOpts}</select>
+    <select data-part="d" aria-label="일">${dOpts}</select>
+  `;
+
+  const syncHidden = () => {
+    const y = container.querySelector('[data-part="y"]').value;
+    const m = container.querySelector('[data-part="m"]').value;
+    const d = container.querySelector('[data-part="d"]').value;
+    if (hiddenInput) {
+      hiddenInput.value = (y && m && d) ? `${y}-${m}-${d}` : '';
+    }
+  };
+
+  container.querySelectorAll('select').forEach(sel => sel.addEventListener('change', syncHidden));
+  syncHidden();
 }
 
 // Event Listeners
@@ -1051,6 +1106,16 @@ document.getElementById('btnClearAddAvatar').addEventListener('click', resetAddA
 
 document.getElementById('btnAddMember').addEventListener('click', () => {
   resetAddAvatarPreview();
+  mountDateSelects(
+    document.querySelector('[data-date-group="addBirthDate"]'),
+    document.getElementById('addBirthDateHidden'),
+    ''
+  );
+  mountDateSelects(
+    document.querySelector('[data-date-group="addSalvationDate"]'),
+    document.getElementById('addSalvationDateHidden'),
+    ''
+  );
   document.getElementById('modalAddMember').classList.remove('hidden');
 });
 
