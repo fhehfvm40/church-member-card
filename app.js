@@ -1012,7 +1012,32 @@ document.querySelectorAll('[data-close-modal]').forEach(btn => {
   });
 });
 
+let pendingAddAvatar = '';
+
+function resetAddAvatarPreview() {
+  pendingAddAvatar = '';
+  document.getElementById('addAvatarPreview').innerHTML = '사진';
+  document.getElementById('addAvatarInput').value = '';
+  document.getElementById('btnClearAddAvatar').classList.add('hidden');
+}
+
+document.getElementById('addAvatarInput').addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    pendingAddAvatar = await compressAvatarImage(file, 320);
+    document.getElementById('addAvatarPreview').innerHTML = `<img src="${pendingAddAvatar}" alt="미리보기" />`;
+    document.getElementById('btnClearAddAvatar').classList.remove('hidden');
+  } catch (err) {
+    console.error('Add member avatar error:', err);
+    showToast('사진을 불러오는 중 오류가 발생했습니다.');
+  }
+});
+
+document.getElementById('btnClearAddAvatar').addEventListener('click', resetAddAvatarPreview);
+
 document.getElementById('btnAddMember').addEventListener('click', () => {
+  resetAddAvatarPreview();
   document.getElementById('modalAddMember').classList.remove('hidden');
 });
 
@@ -1025,7 +1050,7 @@ document.getElementById('formAddMember').addEventListener('submit', (e) => {
     name: fd.get('name').trim(),
     role: fd.get('role'),
     gender: fd.get('gender'),
-    avatar: '',
+    avatar: pendingAddAvatar || '',
     isNewcomer: isNew,
     myGroup: true,
     group: '',
@@ -1058,6 +1083,7 @@ document.getElementById('formAddMember').addEventListener('submit', (e) => {
   selectedId = newMember.id;
   saveMembers();
   e.target.reset();
+  resetAddAvatarPreview();
   document.getElementById('modalAddMember').classList.add('hidden');
   workspaceEl.classList.add('mobile-detail');
   renderMemberList();
