@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=7" />
 </head>
 <body>
   <div class="app-shell">
@@ -392,17 +392,20 @@
       </div>
       <form id="formCloudSync" class="modal-body">
         <div id="cloudStatusBanner" class="cloud-status-banner">
-          현재 상태: <b>로컬 서버 동기화</b> (같은 PC/서버 내 실시간 반영)
+          현재 상태: <b>로컬 동기화</b> (Supabase 연결 시 모든 기기 실시간 공유)
         </div>
-        <label>클라우드 DB 주소 (Firebase Realtime Database URL)
-          <input type="url" id="cloudDbUrlInput" placeholder="https://example-default-rtdb.firebaseio.com" />
+        <label>Supabase Project URL
+          <input type="url" id="sbUrlInput" placeholder="https://xxxxxxxxxxxx.supabase.co" />
+        </label>
+        <label>Supabase Anon Public Key
+          <input type="text" id="sbKeyInput" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." />
         </label>
         <div class="cloud-guide">
-          <b>외부 스마트폰·다른 PC와 동시 수정 연결 방법 (무료)</b>
+          <b>Supabase 무료 연결 방법 (GitHub 계정 로그인)</b>
           <ol>
-            <li><a href="https://console.firebase.google.com/" target="_blank" rel="noopener">Firebase 콘솔</a>에서 프로젝트 생성 → <b>Realtime Database</b> 만들기 (테스트 모드)</li>
-            <li>생성된 <code>https://...firebaseio.com</code> 주소를 위에 붙여넣고 <b>[연결 및 동기화]</b> 클릭</li>
-            <li><b>[공유 링크 복사]</b>를 눌러 구역장·교역자에게 카톡으로 보내면 별도 설정 없이 즉시 동시 수정됩니다.</li>
+            <li><a href="https://supabase.com/" target="_blank" rel="noopener">supabase.com</a> → <b>Continue with GitHub</b> → 프로젝트 생성</li>
+            <li>SQL Editor에서 <code>church_state</code> 테이블 생성 후 <b>Settings → API</b>의 URL과 anon key 입력</li>
+            <li><b>[공유 링크 복사]</b>로 전달하면 다른 기기도 별도 입력 없이 자동 연결됩니다.</li>
           </ol>
         </div>
         <div class="modal-footer" style="justify-content: space-between; flex-wrap: wrap;">
@@ -483,7 +486,7 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=6"></script>
-  <script src="app.js?v=6"></script>
+  <script src="data.js?v=7"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>
