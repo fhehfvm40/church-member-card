@@ -69,8 +69,13 @@ function loadSchedules() {
 }
 
 function saveMembers() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
-  localStorage.setItem(SCHEDULES_STORAGE_KEY, JSON.stringify(schedules));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
+    localStorage.setItem(SCHEDULES_STORAGE_KEY, JSON.stringify(schedules));
+  } catch (e) {
+    console.warn('localStorage save error:', e);
+    showToast('저장 공간이 부족하여 일부 이미지가 저장되지 않을 수 있습니다.');
+  }
   pushSharedState();
 }
 
@@ -731,23 +736,47 @@ async function handlePrint() {
 document.getElementById('btnPrint').addEventListener('click', handlePrint);
 document.getElementById('btnPrintMobile').addEventListener('click', handlePrint);
 
-// Avatar Upload
-document.getElementById('avatarWrap').addEventListener('click', () => {
-  document.getElementById('avatarInput').click();
-});
-document.getElementById('avatarInput').addEventListener('change', (e) => {
+// Avatar Upload (with automatic canvas compression for mobile photos)
+function compressAvatarImage(file, maxSize = 320) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', 0.8));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+document.getElementById('avatarInput').addEventListener('change', async (e) => {
   const file = e.target.files?.[0];
   const m = members.find(x => x.id === selectedId);
   if (!file || !m) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    m.avatar = reader.result;
+  try {
+    m.avatar = await compressAvatarImage(file, 320);
     saveMembers();
     renderMemberList();
     renderDetail();
     showToast('프로필 사진이 업데이트되었습니다.');
-  };
-  reader.readAsDataURL(file);
+  } catch (err) {
+    console.error('Avatar upload error:', err);
+    showToast('사진을 불러오는 중 오류가 발생했습니다.');
+  } finally {
+    e.target.value = '';
+  }
 });
 
 // Edit Basic / Faith toggles
