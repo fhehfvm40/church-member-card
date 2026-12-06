@@ -1,0 +1,1337 @@
+const STORAGE_KEY = 'grace_church_members_v1';
+const SCHEDULES_STORAGE_KEY = 'grace_church_schedules_v1';
+const TITLE_STORAGE_KEY = 'grace_church_title_v1';
+const CLOUD_DB_KEY = 'grace_church_cloud_db_v1';
+const DEFAULT_APP_TITLE = '은혜교회 신상카드';
+
+// Auto-connect if shared link ?db=... is opened
+(function initCloudFromUrl() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const dbParam = params.get('db');
+    if (dbParam && /^https:\/\/.+\.firebaseio\.com/i.test(dbParam.trim())) {
+      localStorage.setItem(CLOUD_DB_KEY, dbParam.trim().replace(/\/+$/, ''));
+      params.delete('db');
+      const cleanUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
+      window.history.replaceState({}, '', cleanUrl);
+    }
+  } catch (e) {}
+})();
+
+let appTitle = localStorage.getItem(TITLE_STORAGE_KEY) || DEFAULT_APP_TITLE;
+let cloudDbUrl = (localStorage.getItem(CLOUD_DB_KEY) || '').replace(/\/+$/, '');
+let members = loadMembers();
+let schedules = loadSchedules();
+let syncVersion = 0;
+let cloudEventSource = null;
+
+// Calendar State
+const _now = new Date();
+let calYear = _now.getFullYear();
+let calMonth = _now.getMonth();
+let calSelectedDate = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}-${String(_now.getDate()).padStart(2, '0')}`;
+let selectedId = members[0]?.id || null;
+let onlyNeedsVisit = false;
+let searchQuery = '';
+let activeTab = 'basic';
+
+// DOM Elements
+const workspaceEl = document.querySelector('.workspace');
+const memberListEl = document.getElementById('memberList');
+const searchInputEl = document.getElementById('searchInput');
+const chkFilterNeedsVisitEl = document.getElementById('chkFilterNeedsVisit');
+const detailEmptyEl = document.getElementById('detailEmpty');
+const detailContentEl = document.getElementById('detailContent');
+const toastEl = document.getElementById('toast');
+
+function loadMembers() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch (e) {
+    console.warn('localStorage load error:', e);
+  }
+  return structuredClone(INITIAL_MEMBERS);
+}
+
+function loadSchedules() {
+  try {
+    const raw = localStorage.getItem(SCHEDULES_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) {}
+  return structuredClone(INITIAL_SCHEDULES);
+}
+
+function saveMembers() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
+  localStorage.setItem(SCHEDULES_STORAGE_KEY, JSON.stringify(schedules));
+  pushSharedState();
+}
+
+function applyIncomingState(data) {
+  if (!data || !data.version || data.version <= syncVersion) return;
+  syncVersion = data.version;
+  if (data.appTitle) {
+    appTitle = data.appTitle;
+    localStorage.setItem(TITLE_STORAGE_KEY, appTitle);
+    renderAppTitle();
+  }
+  if (Array.isArray(data.members)) {
+    members = data.members;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
+    if (!members.some(x => x.id === selectedId)) {
+      selectedId = members[0]?.id || null;
+    }
+    const isEditingAny = !document.getElementById('basicForm').classList.contains('hidden') ||
+      !document.getElementById('faithForm').classList.contains('hidden') ||
+      !document.getElementById('visitForm').classList.contains('hidden') ||
+      !document.getElementById('brandTitleForm').classList.contains('hidden');
+    renderMemberList();
+    if (!isEditingAny) renderDetail();
+  }
+  if (Array.isArray(data.schedules)) {
+    schedules = data.schedules;
+    localStorage.setItem(SCHEDULES_STORAGE_KEY, JSON.stringify(schedules));
+    if (!document.getElementById('modalCalendar').classList.contains('hidden')) {
+      renderCalendar();
+    }
+  }
+}
+
+async function pushSharedState() {
+  const nextVersion = Date.now();
+  syncVersion = Math.max(syncVersion + 1, nextVersion);
+  const payload = { version: syncVersion, appTitle, members, schedules };
+
+  if (cloudDbUrl) {
+    try {
+      await fetch(`${cloudDbUrl}/church_state.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+    } catch (e) {
+      console.warn('Cloud sync push failed:', e);
+    }
+  }
+
+  try {
+    const res = await fetch('/api/state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (data?.version) syncVersion = Math.max(syncVersion, data.version);
+  } catch (e) {
+    // Local server may not be present when hosted statically
+  }
+}
+
+async function pullSharedState(isInitial = false) {
+  if (cloudDbUrl) {
+    try {
+      const res = await fetch(`${cloudDbUrl}/church_state.json`);
+      const data = await res.json();
+      if (!data || !data.version) {
+        if (isInitial) pushSharedState();
+      } else {
+        applyIncomingState(data);
+      }
+    } catch (e) {
+      console.warn('Cloud sync pull failed:', e);
+    }
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/state?t=' + Date.now());
+    const data = await res.json();
+    if (!data || !data.version) {
+      if (isInitial) pushSharedState();
+      return;
+    }
+    applyIncomingState(data);
+  } catch (e) {
+    // Offline or static file mode fallback
+  }
+}
+
+function updateCloudUi() {
+  const btn = document.getElementById('btnCloudSync');
+  const banner = document.getElementById('cloudStatusBanner');
+  if (cloudDbUrl) {
+    btn.textContent = '🟢 클라우드 동기화됨';
+    btn.classList.add('btn-cloud-connected');
+    if (banner) {
+      banner.classList.add('connected');
+      banner.innerHTML = `현재 상태: <b>클라우드 실시간 연결됨</b> (${escapeHtml(cloudDbUrl)})`;
+    }
+  } else {
+    btn.textContent = '☁️ 실시간 동기화';
+    btn.classList.remove('btn-cloud-connected');
+    if (banner) {
+      banner.classList.remove('connected');
+      banner.innerHTML = `현재 상태: <b>로컬 서버 동기화</b> (같은 PC/서버 내 실시간 반영)`;
+    }
+  }
+}
+
+function startCloudRealtimeStream() {
+  if (cloudEventSource) {
+    cloudEventSource.close();
+    cloudEventSource = null;
+  }
+  if (!cloudDbUrl) return;
+  try {
+    cloudEventSource = new EventSource(`${cloudDbUrl}/church_state.json`);
+    const onCloudEvent = (ev) => {
+      try {
+        const parsed = JSON.parse(ev.data);
+        if (parsed && parsed.data) applyIncomingState(parsed.data);
+      } catch (e) {}
+    };
+    cloudEventSource.addEventListener('put', onCloudEvent);
+    cloudEventSource.addEventListener('patch', onCloudEvent);
+  } catch (e) {
+    console.warn('EventSource unavailable, using polling fallback:', e);
+  }
+}
+
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.remove('hidden');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => toastEl.classList.add('hidden'), 2400);
+}
+
+// Lunar-to-Solar helper using Intl Chinese/Lunar calendar
+function getSolarDateForLunarThisYear(birthDateStr) {
+  if (!birthDateStr) return null;
+  const [, mStr, dStr] = birthDateStr.split('-');
+  const targetM = parseInt(mStr, 10);
+  const targetD = parseInt(dStr, 10);
+  if (!targetM || !targetD) return null;
+
+  const year = new Date().getFullYear();
+  const fmt = new Intl.DateTimeFormat('en-u-ca-chinese', {
+    month: 'numeric',
+    day: 'numeric'
+  });
+
+  // Scan current year (and early next year) to find matching lunar month & day
+  const start = new Date(year, 0, 1);
+  for (let i = 0; i < 400; i++) {
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
+    const parts = fmt.formatToParts(d);
+    const lm = parseInt(parts.find(p => p.type === 'month')?.value || '0', 10);
+    const ld = parseInt(parts.find(p => p.type === 'day')?.value || '0', 10);
+    if (lm === targetM && ld === targetD) {
+      return d;
+    }
+  }
+  return null;
+}
+
+function getBirthdayInfo(member) {
+  if (!member.birthDate) return { label: '생일 미등록', isThisMonth: false, dDayText: '' };
+  const today = new Date();
+  const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  let solarDate;
+
+  if (member.birthType === '음력') {
+    solarDate = getSolarDateForLunarThisYear(member.birthDate);
+  } else {
+    const [, m, d] = member.birthDate.split('-').map(Number);
+    solarDate = new Date(today.getFullYear(), m - 1, d);
+  }
+
+  if (!solarDate) {
+    return { label: `${member.birthDate} (${member.birthType})`, isThisMonth: false, dDayText: '' };
+  }
+
+  const isThisMonth = solarDate.getMonth() === today.getMonth();
+  const solarStr = `${solarDate.getMonth() + 1}.${solarDate.getDate()}`;
+  const diffDays = Math.round((solarDate - todayStart) / 86400000);
+
+  let dDayText = '';
+  if (diffDays === 0) dDayText = '🎉 오늘 생일!';
+  else if (diffDays > 0 && diffDays <= 14) dDayText = `D-${diffDays}`;
+
+  const label = member.birthType === '음력'
+    ? `${member.birthDate} (음력 · 올해 양력 ${solarStr})`
+    : `${member.birthDate} (양력)`;
+
+  return { label, isThisMonth, dDayText, solarStr };
+}
+
+function getFilteredMembers() {
+  return members.filter(m => {
+    if (onlyNeedsVisit && !m.needsVisit) return false;
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase();
+      const hay = [
+        m.name, m.role, m.job,
+        ...(m.ministries || [])
+      ].join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function updateFilterCounts() {
+  document.getElementById('countNeedsVisit').textContent = members.filter(m => m.needsVisit).length;
+}
+
+function renderMemberList() {
+  updateFilterCounts();
+  const list = getFilteredMembers();
+
+  if (list.length === 0) {
+    memberListEl.innerHTML = `<div class="empty-state"><p>조건에 맞는 성도가 없습니다.</p></div>`;
+    return;
+  }
+
+  memberListEl.innerHTML = list.map(m => {
+    const bInfo = getBirthdayInfo(m);
+    const activeCls = m.id === selectedId ? 'active' : '';
+    const avatarHtml = m.avatar
+      ? `<img src="${m.avatar}" alt="${m.name}" />`
+      : m.name.slice(0, 1);
+
+    const badges = [];
+    if (m.isNewcomer) badges.push(`<span class="mini-tag new">새가족</span>`);
+    if (m.needsVisit) badges.push(`<span class="mini-tag warn">심방필요</span>`);
+    if (bInfo.isThisMonth) badges.push(`<span class="mini-tag">🎂 ${bInfo.dDayText || '이번달 생일'}</span>`);
+
+    return `
+      <div class="member-item ${activeCls}" data-id="${m.id}" role="listitem">
+        <div class="item-avatar">${avatarHtml}</div>
+        <div class="item-info">
+          <div class="item-top">
+            <span class="item-name">${escapeHtml(m.name)}</span>
+            <span class="item-role">${escapeHtml(m.role)}</span>
+          </div>
+          <div class="item-sub">${escapeHtml(m.phone)}</div>
+          ${badges.length ? `<div class="item-badges">${badges.join('')}</div>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderDetail() {
+  const m = members.find(x => x.id === selectedId);
+  if (!m) {
+    detailEmptyEl.classList.remove('hidden');
+    detailContentEl.classList.add('hidden');
+    return;
+  }
+  detailEmptyEl.classList.add('hidden');
+  detailContentEl.classList.remove('hidden');
+
+  // Header
+  const avatarEl = document.getElementById('profileAvatar');
+  avatarEl.innerHTML = m.avatar ? `<img src="${m.avatar}" alt="${m.name}" />` : m.name.slice(0, 1);
+
+  document.getElementById('profileName').textContent = m.name;
+  document.getElementById('profileRole').textContent = m.role;
+  document.getElementById('profileGender').textContent = m.gender;
+  document.getElementById('profileNewcomer').classList.toggle('hidden', !m.isNewcomer);
+
+  const bInfo = getBirthdayInfo(m);
+  document.getElementById('profileBirthdayBadge').textContent =
+    `🎂 ${bInfo.label}${bInfo.dDayText ? ' · ' + bInfo.dDayText : ''}`;
+
+  const cleanTel = (m.phone || '').replace(/[^0-9+]/g, '');
+  document.getElementById('btnCall').href = cleanTel ? `tel:${cleanTel}` : '#';
+  document.getElementById('btnSms').href = cleanTel ? `sms:${cleanTel}` : '#';
+  document.getElementById('chkNeedsVisit').checked = Boolean(m.needsVisit);
+
+  renderBasicTab(m);
+  renderFamilyTab(m);
+  renderFaithTab(m);
+  renderVisitationTab(m);
+}
+
+function renderBasicTab(m) {
+  const bInfo = getBirthdayInfo(m);
+  const viewEl = document.getElementById('basicView');
+  const formEl = document.getElementById('basicForm');
+  viewEl.classList.remove('hidden');
+  formEl.classList.add('hidden');
+  document.getElementById('btnEditBasic').textContent = '수정';
+
+  const mapUrl = m.address
+    ? `https://map.naver.com/p/search/${encodeURIComponent(m.address)}`
+    : '';
+
+  viewEl.innerHTML = `
+    <div class="info-box">
+      <div class="info-label">생년월일 (양력/음력)</div>
+      <div class="info-value">${escapeHtml(bInfo.label)}</div>
+      ${bInfo.dDayText ? `<div class="info-sub">${bInfo.dDayText}</div>` : ''}
+    </div>
+    <div class="info-box">
+      <div class="info-label">연락처</div>
+      <div class="info-value">${escapeHtml(m.phone || '-')}</div>
+    </div>
+    <div class="info-box full">
+      <div class="info-label">현주소</div>
+      <div class="info-value">
+        ${escapeHtml(m.address || '-')}
+        ${mapUrl ? `<a class="map-link no-print" href="${mapUrl}" target="_blank" rel="noopener">지도 보기</a>` : ''}
+      </div>
+    </div>
+    <div class="info-box">
+      <div class="info-label">직업 / 직장 / 학교</div>
+      <div class="info-value">${escapeHtml(m.job || '-')}</div>
+    </div>
+    <div class="info-box">
+      <div class="info-label">구원 생년월일</div>
+      <div class="info-value">${escapeHtml(m.salvationDate || '-')}</div>
+    </div>
+  `;
+}
+
+function openBasicEdit(m) {
+  const viewEl = document.getElementById('basicView');
+  const formEl = document.getElementById('basicForm');
+  viewEl.classList.add('hidden');
+  formEl.classList.remove('hidden');
+  document.getElementById('btnEditBasic').textContent = '취소';
+
+  formEl.innerHTML = `
+    <div class="form-row-2">
+      <label>생년월일
+        <input type="date" name="birthDate" value="${escapeHtml(m.birthDate || '')}" />
+      </label>
+      <label>양력 / 음력
+        <select name="birthType">
+          <option value="양력" ${m.birthType === '양력' ? 'selected' : ''}>양력</option>
+          <option value="음력" ${m.birthType === '음력' ? 'selected' : ''}>음력</option>
+        </select>
+      </label>
+    </div>
+    <div class="form-row-2">
+      <label>연락처
+        <input type="tel" name="phone" value="${escapeHtml(m.phone || '')}" />
+      </label>
+      <label>직업 / 직장 / 학교
+        <input type="text" name="job" value="${escapeHtml(m.job || '')}" />
+      </label>
+    </div>
+    <div class="form-row-2">
+      <label>현주소
+        <input type="text" name="address" value="${escapeHtml(m.address || '')}" />
+      </label>
+      <label>구원 생년월일
+        <input type="date" name="salvationDate" value="${escapeHtml(m.salvationDate || '')}" />
+      </label>
+    </div>
+    <div class="inline-actions">
+      <button type="submit" class="btn btn-primary btn-sm">저장하기</button>
+    </div>
+  `;
+
+  formEl.onsubmit = (e) => {
+    e.preventDefault();
+    const fd = new FormData(formEl);
+    m.birthDate = fd.get('birthDate');
+    m.birthType = fd.get('birthType');
+    m.phone = fd.get('phone');
+    m.job = fd.get('job');
+    m.address = fd.get('address');
+    m.salvationDate = fd.get('salvationDate');
+    saveMembers();
+    renderMemberList();
+    renderDetail();
+    showToast('기본·연락처 정보가 저장되었습니다.');
+  };
+}
+
+function renderFamilyTab(m) {
+  const banner = document.getElementById('familyHeadBanner');
+  banner.textContent = `🏠 소속 가정: ${m.householdName || m.name + ' 가정'} ${m.isHouseholdHead ? '(세대주)' : ''}`;
+
+  const listEl = document.getElementById('familyList');
+  const fam = m.family || [];
+
+  if (fam.length === 0) {
+    listEl.innerHTML = `<div class="empty-state"><p>등록된 가족 구성원이 없습니다.</p></div>`;
+    return;
+  }
+
+  listEl.innerHTML = fam.map((f, idx) => {
+    const linked = f.linkedId ? members.find(x => x.id === f.linkedId) : null;
+    const clickableCls = linked ? 'clickable' : '';
+    const moveHint = linked ? `<span class="info-sub">카드 바로가기 →</span>` : '';
+
+    return `
+      <div class="family-card ${clickableCls}" ${linked ? `data-goto="${linked.id}"` : ''}>
+        <button type="button" class="btn-inline-del no-print" data-del-family="${idx}" title="가족 연결 삭제">✕</button>
+        <div class="family-rel">${escapeHtml(f.relation)}</div>
+        <div class="family-name">${escapeHtml(linked ? linked.name : f.name)}</div>
+        <div class="family-status">${escapeHtml(f.faithStatus)}</div>
+        ${moveHint}
+      </div>
+    `;
+  }).join('');
+}
+
+function renderFaithTab(m) {
+  const viewEl = document.getElementById('faithView');
+  const formEl = document.getElementById('faithForm');
+  viewEl.classList.remove('hidden');
+  formEl.classList.add('hidden');
+  document.getElementById('btnEditFaith').textContent = '수정';
+
+  const makeTags = (arr, cls = '') =>
+    arr && arr.length
+      ? arr.map(t => `<span class="pill-tag ${cls}">${escapeHtml(t)}</span>`).join('')
+      : `<span class="family-status">등록된 항목 없음</span>`;
+
+  viewEl.innerHTML = `
+    <div class="info-grid">
+      <div class="info-box full">
+        <div class="info-label">현재 봉사 부서</div>
+        <div class="tag-list">${makeTags(m.ministries)}</div>
+      </div>
+    </div>
+  `;
+}
+
+function openFaithEdit(m) {
+  const viewEl = document.getElementById('faithView');
+  const formEl = document.getElementById('faithForm');
+  viewEl.classList.add('hidden');
+  formEl.classList.remove('hidden');
+  document.getElementById('btnEditFaith').textContent = '취소';
+
+  formEl.innerHTML = `
+    <label>현재 봉사 부서 (쉼표로 구분)
+      <input type="text" name="ministries" value="${escapeHtml((m.ministries || []).join(', '))}" placeholder="시온찬양대, 안내위원" />
+    </label>
+    <div class="inline-actions">
+      <button type="submit" class="btn btn-primary btn-sm">저장하기</button>
+    </div>
+  `;
+
+  const splitTags = (val) => val.split(',').map(s => s.trim()).filter(Boolean);
+
+  formEl.onsubmit = (e) => {
+    e.preventDefault();
+    const fd = new FormData(formEl);
+    m.ministries = splitTags(fd.get('ministries'));
+    saveMembers();
+    renderMemberList();
+    renderDetail();
+    showToast('봉사 부서 정보가 저장되었습니다.');
+  };
+}
+
+function renderVisitationTab(m) {
+  document.getElementById('pinnedPrayerText').textContent = m.pinnedPrayer || '등록된 고정 기도제목이 없습니다.';
+  document.getElementById('pinnedPrayerText').classList.remove('hidden');
+  document.getElementById('pinnedPrayerEdit').classList.add('hidden');
+  document.getElementById('visitForm').classList.add('hidden');
+
+  const timelineEl = document.getElementById('visitTimeline');
+  const visits = [...(m.visitations || [])].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+  if (visits.length === 0) {
+    timelineEl.innerHTML = `<div class="empty-state"><p>아직 심방 기록이 없습니다. 첫 기록을 남겨보세요.</p></div>`;
+    return;
+  }
+
+  timelineEl.innerHTML = visits.map(v => `
+    <div class="timeline-item">
+      <div class="timeline-top">
+        <div>
+          <span class="visit-type-badge">${escapeHtml(v.type)}</span>
+          <span class="timeline-meta">${escapeHtml(v.date)}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span class="timeline-meta">기록: ${escapeHtml(v.author)}</span>
+          <button type="button" class="btn-inline-del no-print" data-del-visit="${v.id}" title="심방 기록 삭제">삭제</button>
+        </div>
+      </div>
+      <p class="timeline-note">${escapeHtml(v.note)}</p>
+      ${v.prayer ? `
+        <div class="timeline-prayer ${v.answered ? 'answered' : ''}">
+          <span>🙏 ${escapeHtml(v.prayer)}</span>
+          <label class="answered-check no-print">
+            <input type="checkbox" data-toggle-answer="${v.id}" ${v.answered ? 'checked' : ''} />
+            <span>응답됨</span>
+          </label>
+        </div>
+      ` : ''}
+    </div>
+  `).join('');
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+// Event Listeners
+searchInputEl.addEventListener('input', (e) => {
+  searchQuery = e.target.value;
+  renderMemberList();
+});
+
+chkFilterNeedsVisitEl.addEventListener('change', (e) => {
+  onlyNeedsVisit = e.target.checked;
+  renderMemberList();
+});
+
+memberListEl.addEventListener('click', (e) => {
+  const item = e.target.closest('.member-item');
+  if (!item) return;
+  selectedId = item.dataset.id;
+  workspaceEl.classList.add('mobile-detail');
+  renderMemberList();
+  renderDetail();
+});
+
+document.getElementById('btnMobileBack').addEventListener('click', () => {
+  workspaceEl.classList.remove('mobile-detail');
+});
+
+// Tabs
+document.querySelector('.card-tabs').addEventListener('click', (e) => {
+  const btn = e.target.closest('.tab-btn');
+  if (!btn) return;
+  activeTab = btn.dataset.tab;
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    const active = b === btn;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-selected', String(active));
+  });
+  document.querySelectorAll('.tab-panel').forEach(p => {
+    p.classList.toggle('active', p.id === `tab-${activeTab}`);
+  });
+});
+
+// Copy Address
+document.getElementById('btnCopyAddr').addEventListener('click', async () => {
+  const m = members.find(x => x.id === selectedId);
+  if (!m?.address) return showToast('등록된 주소가 없습니다.');
+  try {
+    await navigator.clipboard.writeText(m.address);
+    showToast('주소가 클립보드에 복사되었습니다.');
+  } catch {
+    showToast(m.address);
+  }
+});
+
+// Print / Export 1-Page Member PDF
+function buildMemberPdfBody(m) {
+  const bInfo = getBirthdayInfo(m);
+  const famText = (m.family || []).map(f => `${f.name}(${f.relation} · ${f.faithStatus})`).join(' / ') || '-';
+  const minText = (m.ministries || []).join(', ') || '-';
+  const visits = [...(m.visitations || [])].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 3);
+  const visitRows = visits.length
+    ? visits.map(v => `
+      <tr>
+        <th>${escapeHtml(v.date)}<br/>(${escapeHtml(v.type)})</th>
+        <td colspan="3"><b>기록: ${escapeHtml(v.author)}</b> — ${escapeHtml(v.note)}${v.prayer ? `<br/><i>🙏 ${escapeHtml(v.prayer)}${v.answered ? ' (응답됨 ✓)' : ''}</i>` : ''}</td>
+      </tr>`).join('')
+    : `<tr><th>심방 기록</th><td colspan="3">등록된 심방 기록이 없습니다.</td></tr>`;
+
+  return `
+  <div class="hdr">
+    <h1>${escapeHtml(appTitle)}</h1>
+    <span class="badge">${m.isNewcomer ? '새가족' : '교적'} · ${escapeHtml(m.role)}</span>
+  </div>
+  <div class="top">
+    <div class="photo">${m.avatar ? `<img src="${m.avatar}" />` : '사진'}</div>
+    <table>
+      <tr><th>성 명</th><td><b>${escapeHtml(m.name)}</b> (${escapeHtml(m.gender)})</td><th>직 분</th><td>${escapeHtml(m.role)}</td></tr>
+      <tr><th>생년월일</th><td>${escapeHtml(bInfo.label)}</td><th>구원 생년월일</th><td>${escapeHtml(m.salvationDate || '-')}</td></tr>
+      <tr><th>연 락 처</th><td>${escapeHtml(m.phone || '-')}</td><th>직업/학교</th><td>${escapeHtml(m.job || '-')}</td></tr>
+      <tr><th>현 주 소</th><td colspan="3">${escapeHtml(m.address || '-')}</td></tr>
+    </table>
+  </div>
+  <h2>가족 관계 (${escapeHtml(m.householdName || m.name + ' 가정')})</h2>
+  <table><tr><th>구성원</th><td colspan="3">${escapeHtml(famText)}</td></tr></table>
+  <h2>봉사 부서</h2>
+  <table><tr><th>현재 봉사</th><td colspan="3">${escapeHtml(minText)}</td></tr></table>
+  <h2>고정 기도제목 및 최근 심방 기록</h2>
+  <table>
+    <tr><th>고정 기도제목</th><td colspan="3">${escapeHtml(m.pinnedPrayer || '-')}</td></tr>
+    ${visitRows}
+  </table>
+  <div class="foot">${escapeHtml(appTitle)} · 출력일: ${new Date().toISOString().slice(0, 10)}</div>`;
+}
+
+function buildMemberPdfHtml(m) {
+  return `<!DOCTYPE html>
+<html lang="ko"><head><meta charset="UTF-8"/>
+<style>
+  @page { size: A4; margin: 13mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Malgun Gothic', sans-serif; color: #1c2434; font-size: 9.2pt; line-height: 1.45; }
+  .hdr { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2.5px solid #274472; padding-bottom: 8px; margin-bottom: 12px; }
+  .hdr h1 { margin: 0; font-size: 16pt; color: #274472; }
+  .badge { background: #eef3fb; color: #274472; padding: 3px 9px; border-radius: 5px; font-size: 8.5pt; font-weight: 700; }
+  .top { display: flex; gap: 12px; margin-bottom: 10px; }
+  .photo { width: 72px; height: 90px; border: 1px dashed #94a3b8; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 8pt; color: #647487; overflow: hidden; flex-shrink: 0; }
+  .photo img { width: 100%; height: 100%; object-fit: cover; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 8.8pt; }
+  th, td { border: 1px solid #d5dce6; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #eef3fb; color: #274472; width: 18%; font-weight: 700; }
+  h2 { font-size: 10.2pt; color: #274472; margin: 10px 0 5px; border-left: 3.5px solid #274472; padding-left: 7px; }
+  .foot { text-align: right; font-size: 7.8pt; color: #647087; margin-top: 8px; }
+</style></head><body>${buildMemberPdfBody(m)}</body></html>`;
+}
+
+async function handlePrint() {
+  const m = members.find(x => x.id === selectedId);
+  if (!m) return;
+  showToast(`${m.name} 성도님 PDF 생성 중...`);
+  try {
+    const res = await fetch('/api/export-pdf', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        filename: `${m.name}_신상카드.pdf`,
+        html: buildMemberPdfHtml(m)
+      })
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'PDF 생성 실패');
+
+    const a = document.createElement('a');
+    a.href = data.url;
+    a.download = data.filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    showToast(`PDF 저장 완료: ${data.filename} (exports 폴더)`);
+  } catch (err) {
+    console.error(err);
+    showToast('PDF 생성 중 오류가 발생했습니다. 브라우저 인쇄를 시도합니다.');
+    window.print();
+  }
+}
+document.getElementById('btnPrint').addEventListener('click', handlePrint);
+document.getElementById('btnPrintMobile').addEventListener('click', handlePrint);
+
+// Avatar Upload
+document.getElementById('avatarWrap').addEventListener('click', () => {
+  document.getElementById('avatarInput').click();
+});
+document.getElementById('avatarInput').addEventListener('change', (e) => {
+  const file = e.target.files?.[0];
+  const m = members.find(x => x.id === selectedId);
+  if (!file || !m) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    m.avatar = reader.result;
+    saveMembers();
+    renderMemberList();
+    renderDetail();
+    showToast('프로필 사진이 업데이트되었습니다.');
+  };
+  reader.readAsDataURL(file);
+});
+
+// Edit Basic / Faith toggles
+document.getElementById('btnEditBasic').addEventListener('click', () => {
+  const m = members.find(x => x.id === selectedId);
+  if (!m) return;
+  const isEditing = !document.getElementById('basicForm').classList.contains('hidden');
+  if (isEditing) renderBasicTab(m);
+  else openBasicEdit(m);
+});
+
+document.getElementById('btnEditFaith').addEventListener('click', () => {
+  const m = members.find(x => x.id === selectedId);
+  if (!m) return;
+  const isEditing = !document.getElementById('faithForm').classList.contains('hidden');
+  if (isEditing) renderFaithTab(m);
+  else openFaithEdit(m);
+});
+
+// App Title Edit
+function renderAppTitle() {
+  document.getElementById('appTitleText').textContent = appTitle;
+  document.title = appTitle;
+}
+
+document.getElementById('btnEditAppTitle').addEventListener('click', () => {
+  document.getElementById('appTitleInput').value = appTitle;
+  document.getElementById('brandTitleView').classList.add('hidden');
+  document.getElementById('brandTitleForm').classList.remove('hidden');
+  document.getElementById('appTitleInput').focus();
+});
+
+document.getElementById('btnCancelAppTitle').addEventListener('click', () => {
+  document.getElementById('brandTitleForm').classList.add('hidden');
+  document.getElementById('brandTitleView').classList.remove('hidden');
+});
+
+document.getElementById('brandTitleForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const nextTitle = document.getElementById('appTitleInput').value.trim();
+  if (!nextTitle) return;
+  appTitle = nextTitle;
+  localStorage.setItem(TITLE_STORAGE_KEY, appTitle);
+  renderAppTitle();
+  pushSharedState();
+  document.getElementById('brandTitleForm').classList.add('hidden');
+  document.getElementById('brandTitleView').classList.remove('hidden');
+  showToast('제목이 변경되었습니다.');
+});
+document.getElementById('chkNeedsVisit').addEventListener('change', (e) => {
+  const m = members.find(x => x.id === selectedId);
+  if (!m) return;
+  m.needsVisit = e.target.checked;
+  saveMembers();
+  renderMemberList();
+  showToast(m.needsVisit ? `${m.name} 성도님이 '심방 필요'로 표시되었습니다.` : `'심방 필요' 표시가 해제되었습니다.`);
+});
+
+// Delete Member (Modal Confirm)
+document.getElementById('btnDeleteMember').addEventListener('click', () => {
+  const m = members.find(x => x.id === selectedId);
+  if (!m) return;
+  document.getElementById('deleteConfirmMsg').textContent =
+    `'${m.name} (${m.role})' 성도님의 신상카드를 삭제하시겠습니까? 삭제 후에는 복구할 수 없습니다.`;
+  document.getElementById('modalConfirmDelete').classList.remove('hidden');
+});
+
+document.getElementById('btnConfirmDeleteMember').addEventListener('click', () => {
+  const idx = members.findIndex(x => x.id === selectedId);
+  if (idx === -1) return;
+  const removed = members.splice(idx, 1)[0];
+  members.forEach(other => {
+    if (other.family) {
+      other.family = other.family.filter(f => f.linkedId !== removed.id);
+    }
+  });
+  selectedId = members[0]?.id || null;
+  saveMembers();
+  document.getElementById('modalConfirmDelete').classList.add('hidden');
+  workspaceEl.classList.remove('mobile-detail');
+  renderMemberList();
+  renderDetail();
+  showToast(`${removed.name} 성도님 카드가 삭제되었습니다.`);
+});
+
+// Family Navigation & Delete
+document.getElementById('familyList').addEventListener('click', (e) => {
+  const delBtn = e.target.closest('button[data-del-family]');
+  if (delBtn) {
+    e.stopPropagation();
+    const m = members.find(x => x.id === selectedId);
+    const idx = parseInt(delBtn.dataset.delFamily, 10);
+    if (!m || Number.isNaN(idx)) return;
+    m.family.splice(idx, 1);
+    saveMembers();
+    renderFamilyTab(m);
+    showToast('가족 구성원이 삭제되었습니다.');
+    return;
+  }
+  const card = e.target.closest('.family-card[data-goto]');
+  if (!card) return;
+  selectedId = card.dataset.goto;
+  renderMemberList();
+  renderDetail();
+  showToast('가족 신상카드로 이동했습니다.');
+});
+
+// Pinned Prayer Edit
+document.getElementById('btnEditPinnedPrayer').addEventListener('click', () => {
+  const m = members.find(x => x.id === selectedId);
+  if (!m) return;
+  document.getElementById('pinnedPrayerInput').value = m.pinnedPrayer || '';
+  document.getElementById('pinnedPrayerText').classList.add('hidden');
+  document.getElementById('pinnedPrayerEdit').classList.remove('hidden');
+});
+document.getElementById('btnCancelPinned').addEventListener('click', () => {
+  const m = members.find(x => x.id === selectedId);
+  if (m) renderVisitationTab(m);
+});
+document.getElementById('btnSavePinned').addEventListener('click', () => {
+  const m = members.find(x => x.id === selectedId);
+  if (!m) return;
+  m.pinnedPrayer = document.getElementById('pinnedPrayerInput').value.trim();
+  saveMembers();
+  renderVisitationTab(m);
+  showToast('고정 기도제목이 저장되었습니다.');
+});
+
+// Visitation Form
+document.getElementById('btnToggleVisitForm').addEventListener('click', () => {
+  const form = document.getElementById('visitForm');
+  document.getElementById('visitDate').value = new Date().toISOString().slice(0, 10);
+  form.classList.toggle('hidden');
+});
+document.getElementById('btnCancelVisit').addEventListener('click', () => {
+  document.getElementById('visitForm').classList.add('hidden');
+});
+document.getElementById('visitForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const m = members.find(x => x.id === selectedId);
+  if (!m) return;
+
+  m.visitations = m.visitations || [];
+  m.visitations.unshift({
+    id: 'v_' + Date.now(),
+    date: document.getElementById('visitDate').value,
+    type: document.getElementById('visitType').value,
+    author: document.getElementById('visitAuthor').value.trim(),
+    note: document.getElementById('visitNote').value.trim(),
+    prayer: document.getElementById('visitPrayer').value.trim(),
+    answered: false
+  });
+  m.needsVisit = false;
+  saveMembers();
+  e.target.reset();
+  renderMemberList();
+  renderVisitationTab(m);
+  showToast('심방 기록이 추가되었습니다.');
+});
+
+// Toggle Prayer Answered & Delete Visit
+document.getElementById('visitTimeline').addEventListener('click', (e) => {
+  const delBtn = e.target.closest('button[data-del-visit]');
+  if (!delBtn) return;
+  const m = members.find(x => x.id === selectedId);
+  if (!m) return;
+  m.visitations = (m.visitations || []).filter(v => v.id !== delBtn.dataset.delVisit);
+  saveMembers();
+  renderVisitationTab(m);
+  showToast('심방 기록이 삭제되었습니다.');
+});
+
+document.getElementById('visitTimeline').addEventListener('change', (e) => {
+  const cb = e.target.closest('input[data-toggle-answer]');
+  if (!cb) return;
+  const m = members.find(x => x.id === selectedId);
+  const v = m?.visitations?.find(x => x.id === cb.dataset.toggleAnswer);
+  if (!v) return;
+  v.answered = cb.checked;
+  saveMembers();
+  renderVisitationTab(m);
+  showToast(v.answered ? '기도 응답으로 체크되었습니다! 🙏' : '응답 체크가 해제되었습니다.');
+});
+
+// Summary PDF Preview Modal
+document.getElementById('btnOpenSummaryPreview').addEventListener('click', () => {
+  const m = members.find(x => x.id === selectedId) || members[0];
+  const paper = document.getElementById('pdfPreviewPaper');
+  if (!m) {
+    paper.innerHTML = '<div class="empty-state"><p>표시할 성도 정보가 없습니다.</p></div>';
+  } else {
+    paper.innerHTML = buildMemberPdfBody(m);
+  }
+  document.getElementById('modalPdfPreview').classList.remove('hidden');
+});
+
+document.getElementById('btnDownloadSummaryPdf').addEventListener('click', async () => {
+  const m = members.find(x => x.id === selectedId) || members[0];
+  if (!m) return;
+  const filename = `${appTitle}_${m.name}_신상카드.pdf`;
+  showToast(`${filename} 생성 중...`);
+  try {
+    const res = await fetch('/api/export-pdf', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        filename,
+        html: buildMemberPdfHtml(m)
+      })
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'PDF 생성 실패');
+
+    const a = document.createElement('a');
+    a.href = data.url;
+    a.download = data.filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    showToast(`PDF 저장 완료: ${data.filename}`);
+  } catch (err) {
+    console.error(err);
+    showToast('PDF 생성 중 오류가 발생했습니다.');
+  }
+});
+
+// Modals
+document.querySelectorAll('[data-close-modal]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.getElementById(btn.dataset.closeModal).classList.add('hidden');
+  });
+});
+
+document.getElementById('btnAddMember').addEventListener('click', () => {
+  document.getElementById('modalAddMember').classList.remove('hidden');
+});
+
+document.getElementById('formAddMember').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const isNew = fd.get('isNewcomer') === 'true';
+  const newMember = {
+    id: 'm_' + Date.now(),
+    name: fd.get('name').trim(),
+    role: fd.get('role'),
+    gender: fd.get('gender'),
+    avatar: '',
+    isNewcomer: isNew,
+    myGroup: true,
+    group: '',
+    org: '',
+    birthDate: fd.get('birthDate'),
+    birthType: fd.get('birthType'),
+    phone: fd.get('phone').trim(),
+    address: fd.get('address').trim(),
+    salvationDate: fd.get('salvationDate') || '',
+    job: '',
+    anniversary: '',
+    emergencyContact: '',
+    isHouseholdHead: true,
+    householdName: `${fd.get('name').trim()} 가정`,
+    family: [],
+    registeredDate: new Date().toISOString().slice(0, 10),
+    registerType: isNew ? '새가족' : '기존교인',
+    baptismType: '미세례',
+    baptismDate: '',
+    baptismChurch: '',
+    trainings: isNew ? ['새가족반 등록'] : [],
+    ministries: [],
+    gifts: [],
+    needsVisit: isNew,
+    pinnedPrayer: fd.get('pinnedPrayer').trim(),
+    visitations: []
+  };
+
+  members.unshift(newMember);
+  selectedId = newMember.id;
+  saveMembers();
+  e.target.reset();
+  document.getElementById('modalAddMember').classList.add('hidden');
+  workspaceEl.classList.add('mobile-detail');
+  renderMemberList();
+  renderDetail();
+  showToast(`${newMember.name} 성도님이 등록되었습니다.`);
+});
+
+// Add Family Modal
+const familySelectEl = document.getElementById('familyMemberSelect');
+document.getElementById('btnAddFamily').addEventListener('click', () => {
+  const m = members.find(x => x.id === selectedId);
+  if (!m) return;
+  familySelectEl.innerHTML = `<option value="">-- 직접 입력 (비신자 / 타교회 / 미등록) --</option>` +
+    members.filter(x => x.id !== m.id).map(x =>
+      `<option value="${x.id}">${escapeHtml(x.name)} (${escapeHtml(x.role)} · ${escapeHtml(x.group)})</option>`
+    ).join('');
+  document.getElementById('familyManualFields').classList.remove('hidden');
+  document.getElementById('modalAddFamily').classList.remove('hidden');
+});
+
+familySelectEl.addEventListener('change', () => {
+  document.getElementById('familyManualFields').classList.toggle('hidden', Boolean(familySelectEl.value));
+});
+
+document.getElementById('formAddFamily').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const m = members.find(x => x.id === selectedId);
+  if (!m) return;
+  const fd = new FormData(e.target);
+  const linkedId = fd.get('linkedId');
+  const relation = fd.get('relation');
+
+  m.family = m.family || [];
+  if (linkedId) {
+    const target = members.find(x => x.id === linkedId);
+    if (!target) return;
+    m.family.push({
+      relation,
+      linkedId: target.id,
+      name: target.name,
+      faithStatus: `본교회 출석 (${target.role})`
+    });
+  } else {
+    const name = fd.get('name').trim();
+    if (!name) return showToast('가족 성함을 입력해 주세요.');
+    m.family.push({
+      relation,
+      linkedId: '',
+      name,
+      faithStatus: fd.get('faithStatus')
+    });
+  }
+
+  saveMembers();
+  e.target.reset();
+  document.getElementById('modalAddFamily').classList.add('hidden');
+  renderFamilyTab(m);
+  showToast('가족 구성원이 추가되었습니다.');
+});
+
+// Cloud Sync Modal
+document.getElementById('btnCloudSync').addEventListener('click', () => {
+  document.getElementById('cloudDbUrlInput').value = cloudDbUrl;
+  updateCloudUi();
+  document.getElementById('modalCloudSync').classList.remove('hidden');
+});
+
+document.getElementById('formCloudSync').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const val = document.getElementById('cloudDbUrlInput').value.trim().replace(/\/+$/, '');
+  if (!val) return showToast('Firebase Realtime Database URL을 입력해 주세요.');
+  cloudDbUrl = val;
+  localStorage.setItem(CLOUD_DB_KEY, cloudDbUrl);
+  updateCloudUi();
+  startCloudRealtimeStream();
+  await pullSharedState(true);
+  document.getElementById('modalCloudSync').classList.add('hidden');
+  showToast('클라우드 실시간 동기화가 연결되었습니다!');
+});
+
+document.getElementById('btnDisconnectCloud').addEventListener('click', () => {
+  cloudDbUrl = '';
+  localStorage.removeItem(CLOUD_DB_KEY);
+  if (cloudEventSource) {
+    cloudEventSource.close();
+    cloudEventSource = null;
+  }
+  document.getElementById('cloudDbUrlInput').value = '';
+  updateCloudUi();
+  showToast('로컬 서버 동기화 모드로 전환되었습니다.');
+});
+
+document.getElementById('btnCopyShareLink').addEventListener('click', async () => {
+  const val = document.getElementById('cloudDbUrlInput').value.trim().replace(/\/+$/, '') || cloudDbUrl;
+  if (!val) return showToast('먼저 클라우드 DB 주소를 입력해 주세요.');
+  const shareUrl = `${window.location.origin}${window.location.pathname}?db=${encodeURIComponent(val)}`;
+  try {
+    await navigator.clipboard.writeText(shareUrl);
+    showToast('공유 링크가 복사되었습니다! 다른 기기에서 열면 자동 연결됩니다.');
+  } catch {
+    showToast(shareUrl);
+  }
+});
+
+// Visitation Calendar Modal
+function getEventsForDate(dateStr) {
+  const planned = schedules
+    .filter(s => s.date === dateStr)
+    .map(s => ({ ...s, kind: 'planned' }));
+
+  const recorded = [];
+  members.forEach(m => {
+    (m.visitations || []).forEach(v => {
+      if (v.date === dateStr) {
+        recorded.push({
+          id: v.id,
+          date: v.date,
+          time: '',
+          type: v.type,
+          memberId: m.id,
+          memberName: m.name,
+          author: v.author,
+          note: v.note,
+          kind: 'done'
+        });
+      }
+    });
+  });
+
+  return [...planned, ...recorded];
+}
+
+function renderCalendar() {
+  document.getElementById('calMonthLabel').textContent = `${calYear}년 ${calMonth + 1}월`;
+  const firstDay = new Date(calYear, calMonth, 1).getDay();
+  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+  const prevMonthDays = new Date(calYear, calMonth, 0).getDate();
+
+  const today = new Date();
+  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+
+  const cells = [];
+  for (let i = firstDay - 1; i >= 0; i--) {
+    const d = prevMonthDays - i;
+    const prevM = calMonth === 0 ? 12 : calMonth;
+    const prevY = calMonth === 0 ? calYear - 1 : calYear;
+    const dateStr = `${prevY}-${String(prevM).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    cells.push({ day: d, dateStr, other: true });
+  }
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateStr = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    cells.push({ day: d, dateStr, other: false });
+  }
+  const rem = (7 - (cells.length % 7)) % 7;
+  for (let d = 1; d <= rem; d++) {
+    const nextM = calMonth === 11 ? 1 : calMonth + 2;
+    const nextY = calMonth === 11 ? calYear + 1 : calYear;
+    const dateStr = `${nextY}-${String(nextM).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    cells.push({ day: d, dateStr, other: true });
+  }
+
+  document.getElementById('calGrid').innerHTML = cells.map(c => {
+    const events = getEventsForDate(c.dateStr);
+    const cls = [
+      'cal-cell',
+      c.other ? 'other-month' : '',
+      c.dateStr === todayStr ? 'today' : '',
+      c.dateStr === calSelectedDate ? 'selected' : ''
+    ].filter(Boolean).join(' ');
+
+    const pills = events.slice(0, 2).map(ev =>
+      `<div class="cal-pill ${ev.kind}">${ev.time ? ev.time + ' ' : ''}${escapeHtml(ev.memberName)}</div>`
+    ).join('');
+    const more = events.length > 2 ? `<div class="cal-pill">+${events.length - 2}건</div>` : '';
+
+    return `
+      <div class="${cls}" data-cal-date="${c.dateStr}">
+        <span class="cal-day-num">${c.day}</span>
+        ${pills}${more}
+      </div>
+    `;
+  }).join('');
+
+  renderCalendarDayEvents();
+}
+
+function renderCalendarDayEvents() {
+  document.getElementById('calSelectedDateLabel').textContent = `${calSelectedDate} 심방 일정`;
+  const listEl = document.getElementById('calDayEvents');
+  const events = getEventsForDate(calSelectedDate);
+
+  if (events.length === 0) {
+    listEl.innerHTML = `<div class="empty-state" style="padding:28px 10px;"><p>이 날짜에 예정된 심방이 없습니다.</p></div>`;
+    return;
+  }
+
+  listEl.innerHTML = events.map(ev => `
+    <div class="cal-event-card">
+      <div class="cal-event-top">
+        <div>
+          <span class="visit-type-badge">${ev.kind === 'planned' ? '예정' : '완료'} · ${escapeHtml(ev.type)}</span>
+          <span class="cal-event-title" data-cal-member="${escapeHtml(ev.memberId || '')}">${escapeHtml(ev.memberName)}</span>
+        </div>
+        ${ev.kind === 'planned' ? `<button type="button" class="btn-inline-del" data-del-schedule="${ev.id}">삭제</button>` : ''}
+      </div>
+      <div class="cal-event-meta">${ev.time ? `⏰ ${escapeHtml(ev.time)} · ` : ''}담당: ${escapeHtml(ev.author)}</div>
+      ${ev.note ? `<div style="font-size:0.84rem;margin-top:4px;">${escapeHtml(ev.note)}</div>` : ''}
+    </div>
+  `).join('');
+}
+
+document.getElementById('btnOpenCalendar').addEventListener('click', () => {
+  const sel = document.getElementById('calMemberSelect');
+  sel.innerHTML = members.map(m =>
+    `<option value="${m.id}">${escapeHtml(m.name)} (${escapeHtml(m.role)})</option>`
+  ).join('');
+  document.getElementById('calScheduleForm').classList.add('hidden');
+  renderCalendar();
+  document.getElementById('modalCalendar').classList.remove('hidden');
+});
+
+document.getElementById('btnCalPrev').addEventListener('click', () => {
+  calMonth--;
+  if (calMonth < 0) { calMonth = 11; calYear--; }
+  renderCalendar();
+});
+
+document.getElementById('btnCalNext').addEventListener('click', () => {
+  calMonth++;
+  if (calMonth > 11) { calMonth = 0; calYear++; }
+  renderCalendar();
+});
+
+document.getElementById('btnCalToday').addEventListener('click', () => {
+  const t = new Date();
+  calYear = t.getFullYear();
+  calMonth = t.getMonth();
+  calSelectedDate = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+  renderCalendar();
+});
+
+document.getElementById('calGrid').addEventListener('click', (e) => {
+  const cell = e.target.closest('.cal-cell[data-cal-date]');
+  if (!cell) return;
+  calSelectedDate = cell.dataset.calDate;
+  renderCalendar();
+});
+
+document.getElementById('btnToggleCalForm').addEventListener('click', () => {
+  document.getElementById('calScheduleForm').classList.toggle('hidden');
+});
+
+document.getElementById('btnCancelCalForm').addEventListener('click', () => {
+  document.getElementById('calScheduleForm').classList.add('hidden');
+});
+
+document.getElementById('calScheduleForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const memberId = document.getElementById('calMemberSelect').value;
+  const target = members.find(m => m.id === memberId);
+  if (!target) return;
+
+  schedules.push({
+    id: 's_' + Date.now(),
+    date: calSelectedDate,
+    time: document.getElementById('calTime').value,
+    type: document.getElementById('calType').value,
+    memberId: target.id,
+    memberName: target.name,
+    author: document.getElementById('calAuthor').value.trim() || '담당자',
+    note: document.getElementById('calNote').value.trim()
+  });
+  saveMembers();
+  e.target.reset();
+  document.getElementById('calTime').value = '14:00';
+  document.getElementById('calAuthor').value = '이목자 순장';
+  document.getElementById('calScheduleForm').classList.add('hidden');
+  renderCalendar();
+  showToast(`${calSelectedDate} ${target.name} 성도님 심방 일정이 공유되었습니다.`);
+});
+
+document.getElementById('calDayEvents').addEventListener('click', (e) => {
+  const delBtn = e.target.closest('button[data-del-schedule]');
+  if (delBtn) {
+    schedules = schedules.filter(s => s.id !== delBtn.dataset.delSchedule);
+    saveMembers();
+    renderCalendar();
+    showToast('심방 일정이 삭제되었습니다.');
+    return;
+  }
+  const memberLink = e.target.closest('.cal-event-title[data-cal-member]');
+  if (memberLink && memberLink.dataset.calMember) {
+    selectedId = memberLink.dataset.calMember;
+    document.getElementById('modalCalendar').classList.add('hidden');
+    workspaceEl.classList.add('mobile-detail');
+    renderMemberList();
+    renderDetail();
+  }
+});
+
+// Initial Render & Real-time Sync
+renderAppTitle();
+updateCloudUi();
+renderMemberList();
+renderDetail();
+pullSharedState(true);
+startCloudRealtimeStream();
+setInterval(() => pullSharedState(false), 2000);
