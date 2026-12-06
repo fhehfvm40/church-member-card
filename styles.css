@@ -423,6 +423,27 @@ body {
   z-index: 2;
 }
 
+.add-avatar-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.add-avatar-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.add-avatar-info strong {
+  color: var(--text);
+  font-size: 0.88rem;
+}
+
 .avatar {
   width: 68px;
   height: 68px;
