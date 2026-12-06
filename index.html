@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=10" />
+  <link rel="stylesheet" href="styles.css?v=11" />
 </head>
 <body>
   <div class="app-shell">
@@ -149,12 +149,12 @@
             <div class="tab-panel" id="tab-family">
               <div class="section-header no-print">
                 <div>
-                  <h3>가족 구성원 연결</h3>
-                  <p class="section-desc">가족 이름을 클릭하면 해당 성도의 신상카드로 바로 이동합니다.</p>
+                  <h3>가족 구성원</h3>
                 </div>
                 <button id="btnAddFamily" class="btn btn-outline btn-xs">+ 가족 추가</button>
               </div>
               <div id="familyHeadBanner" class="family-head-banner"></div>
+              <form id="familyHeadForm" class="edit-form hidden no-print" style="margin-bottom:14px;"></form>
               <div id="familyList" class="family-grid"></div>
             </div>
 
@@ -295,9 +295,14 @@
             </select>
           </label>
         </div>
-        <label>현주소
-          <input type="text" name="address" placeholder="예: 서울시 서초구 반포대로 123" />
-        </label>
+        <div class="form-row-2">
+          <label>현주소
+            <input type="text" name="address" placeholder="예: 서울시 서초구 반포대로 123" />
+          </label>
+          <label>소속 가정
+            <input type="text" name="householdName" placeholder="예: 홍길동 가정 (미입력 시 자동)" />
+          </label>
+        </div>
         <label>기도제목 / 메모
           <textarea name="pinnedPrayer" rows="2" placeholder="첫 방문 기도제목 또는 메모"></textarea>
         </label>
@@ -488,7 +493,7 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=10"></script>
-  <script src="app.js?v=10"></script>
+  <script src="data.js?v=11"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>
