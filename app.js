@@ -275,7 +275,7 @@ function getFilteredMembers() {
       const q = searchQuery.trim().toLowerCase();
       const hay = [
         m.name, m.role, m.job,
-        m.isNewcomer ? '새성도 새가족' : '기존성도 기존교인',
+        m.isNewcomer ? '새영혼 새성도 새가족' : '성도 기존성도',
         ...(m.ministries || [])
       ].join(' ').toLowerCase();
       if (!hay.includes(q)) return false;
@@ -308,8 +308,8 @@ function renderMemberList() {
       : m.name.slice(0, 1);
 
     const badges = [];
-    if (m.isNewcomer) badges.push(`<span class="mini-tag new">새성도</span>`);
-    else badges.push(`<span class="mini-tag existing">기존성도</span>`);
+    if (m.isNewcomer) badges.push(`<span class="mini-tag new">새영혼</span>`);
+    else badges.push(`<span class="mini-tag existing">성도</span>`);
     if (m.needsVisit) badges.push(`<span class="mini-tag warn">심방필요</span>`);
     if (bInfo.isThisMonth) badges.push(`<span class="mini-tag">🎂 ${bInfo.dDayText || '이번달 생일'}</span>`);
 
@@ -347,7 +347,7 @@ function renderDetail() {
   document.getElementById('profileRole').textContent = m.role;
   document.getElementById('profileGender').textContent = m.gender;
   const typeBadge = document.getElementById('profileNewcomer');
-  typeBadge.textContent = m.isNewcomer ? '새성도' : '기존성도';
+  typeBadge.textContent = m.isNewcomer ? '새영혼' : '성도';
   typeBadge.classList.toggle('existing', !m.isNewcomer);
   typeBadge.classList.remove('hidden');
 
@@ -385,7 +385,7 @@ function renderBasicTab(m) {
     </div>
     <div class="info-box">
       <div class="info-label">소속 / 구분</div>
-      <div class="info-value">${escapeHtml(m.role || '-')} · ${m.isNewcomer ? '새성도' : '기존성도'}</div>
+      <div class="info-value">${escapeHtml(m.role || '-')} · ${m.isNewcomer ? '새영혼' : '성도'}</div>
     </div>
     <div class="info-box">
       <div class="info-label">생년 (출생연도)</div>
@@ -457,8 +457,8 @@ function openBasicEdit(m) {
       </label>
       <label>구분
         <select name="isNewcomer">
-          <option value="false" ${!m.isNewcomer ? 'selected' : ''}>기존성도</option>
-          <option value="true" ${m.isNewcomer ? 'selected' : ''}>새성도</option>
+          <option value="false" ${!m.isNewcomer ? 'selected' : ''}>성도</option>
+          <option value="true" ${m.isNewcomer ? 'selected' : ''}>새영혼</option>
         </select>
       </label>
     </div>
@@ -504,7 +504,7 @@ function openBasicEdit(m) {
     m.gender = fd.get('gender');
     m.role = fd.get('role') || '봉사회';
     m.isNewcomer = fd.get('isNewcomer') === 'true';
-    m.registerType = m.isNewcomer ? '새성도' : '기존성도';
+    m.registerType = m.isNewcomer ? '새영혼' : '성도';
     m.birthDate = fd.get('birthDate');
     m.phone = fd.get('phone');
     m.job = fd.get('job');
@@ -798,7 +798,7 @@ function buildMemberPdfBody(m) {
   return `
   <div class="hdr">
     <h1>${escapeHtml(appTitle)}</h1>
-    <span class="badge">${m.isNewcomer ? '새성도' : '기존성도'} · ${escapeHtml(m.role)}</span>
+    <span class="badge">${m.isNewcomer ? '새영혼' : '성도'} · ${escapeHtml(m.role)}</span>
   </div>
   <div class="top">
     <div class="photo">${m.avatar ? `<img src="${m.avatar}" />` : '사진'}</div>
@@ -1218,7 +1218,7 @@ document.getElementById('formAddMember').addEventListener('submit', (e) => {
     householdName: (fd.get('householdName') || '').trim() || `${fd.get('name').trim()} 가정`,
     family: [],
     registeredDate: new Date().toISOString().slice(0, 10),
-    registerType: isNew ? '새가족' : '기존교인',
+    registerType: isNew ? '새영혼' : '성도',
     baptismType: '미세례',
     baptismDate: '',
     baptismChurch: '',
@@ -1591,8 +1591,8 @@ function mapExcelRowToMember(row, idx) {
   const birthRaw = String(get('생년', '출생연도', '생년월일') || '').trim();
   const birthYearMatch = birthRaw.match(/(\d{4})/);
   const birthYear = birthYearMatch ? birthYearMatch[1] : '';
-  const gubun = String(get('구분(기존성도/새성도)', '구분(기존교인/새가족)', '구분', '새성도', '새가족') || '').trim();
-  const isNewcomer = gubun.includes('새성도') || gubun.includes('새가족') || gubun.toUpperCase() === 'O' || gubun.toUpperCase() === 'Y';
+  const gubun = String(get('구분(성도/새영혼)', '구분(기존성도/새성도)', '구분(기존교인/새가족)', '구분', '새영혼', '새성도', '새가족') || '').trim();
+  const isNewcomer = gubun.includes('새영혼') || gubun.includes('새성도') || gubun.includes('새가족') || gubun.toUpperCase() === 'O' || gubun.toUpperCase() === 'Y';
   const needsVisitRaw = String(get('심방필요(O/X)', '심방필요') || '').trim().toUpperCase();
   const needsVisit = needsVisitRaw === 'O' || needsVisitRaw === 'Y' || needsVisitRaw === 'TRUE' || needsVisitRaw === '필요';
   const ministriesRaw = String(get('봉사부서', '봉사') || '').trim();
@@ -1652,7 +1652,7 @@ document.getElementById('btnDownloadExcelTemplate').addEventListener('click', ()
       '연락처': '010-1234-5678',
       '생년': '1985',
       '구원 생년월일': '2010-03-01',
-      '구분(기존성도/새성도)': '기존성도',
+      '구분(성도/새영혼)': '성도',
       '현주소': '서울시 서초구 반포대로 123',
       '직업/학교': '회사원',
       '소속 가정': '홍길동 가정',
@@ -1678,7 +1678,7 @@ document.getElementById('btnExportCurrentExcel').addEventListener('click', () =>
     '연락처': m.phone || '',
     '생년': m.birthDate ? String(m.birthDate).slice(0, 4) : '',
     '구원 생년월일': m.salvationDate || '',
-    '구분(기존성도/새성도)': m.isNewcomer ? '새성도' : '기존성도',
+    '구분(성도/새영혼)': m.isNewcomer ? '새영혼' : '성도',
     '현주소': m.address || '',
     '직업/학교': m.job || '',
     '소속 가정': m.householdName || `${m.name} 가정`,
