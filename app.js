@@ -380,12 +380,32 @@ function renderBasicTab(m) {
 
   viewEl.innerHTML = `
     <div class="info-box">
+      <div class="info-label">이름 / 성별</div>
+      <div class="info-value">${escapeHtml(m.name)} (${escapeHtml(m.gender || '-')})</div>
+    </div>
+    <div class="info-box">
+      <div class="info-label">소속 / 구분</div>
+      <div class="info-value">${escapeHtml(m.role || '-')} · ${m.isNewcomer ? '새성도' : '기존성도'}</div>
+    </div>
+    <div class="info-box">
       <div class="info-label">생년 (출생연도)</div>
       <div class="info-value">${escapeHtml(bInfo.label)}</div>
     </div>
     <div class="info-box">
+      <div class="info-label">구원 생년월일</div>
+      <div class="info-value">${escapeHtml(m.salvationDate || '-')}</div>
+    </div>
+    <div class="info-box">
       <div class="info-label">연락처</div>
       <div class="info-value">${escapeHtml(m.phone || '-')}</div>
+    </div>
+    <div class="info-box">
+      <div class="info-label">직업 / 직장 / 학교</div>
+      <div class="info-value">${escapeHtml(m.job || '-')}</div>
+    </div>
+    <div class="info-box">
+      <div class="info-label">소속 가정</div>
+      <div class="info-value">${escapeHtml(m.householdName || `${m.name} 가정`)}</div>
     </div>
     <div class="info-box full">
       <div class="info-label">현주소</div>
@@ -393,14 +413,6 @@ function renderBasicTab(m) {
         ${escapeHtml(m.address || '-')}
         ${mapUrl ? `<a class="map-link no-print" href="${mapUrl}" target="_blank" rel="noopener">지도 보기</a>` : ''}
       </div>
-    </div>
-    <div class="info-box">
-      <div class="info-label">직업 / 직장 / 학교</div>
-      <div class="info-value">${escapeHtml(m.job || '-')}</div>
-    </div>
-    <div class="info-box">
-      <div class="info-label">구원 생년월일</div>
-      <div class="info-value">${escapeHtml(m.salvationDate || '-')}</div>
     </div>
   `;
 }
@@ -425,6 +437,17 @@ function openBasicEdit(m) {
 
   formEl.innerHTML = `
     <div class="form-row-2">
+      <label>이름 *
+        <input type="text" name="name" value="${escapeHtml(m.name || '')}" required />
+      </label>
+      <label>성별
+        <select name="gender">
+          <option value="여" ${m.gender === '여' ? 'selected' : ''}>여</option>
+          <option value="남" ${m.gender === '남' ? 'selected' : ''}>남</option>
+        </select>
+      </label>
+    </div>
+    <div class="form-row-2">
       <label>소속
         <select name="role">
           ${['봉사회', '어머니회', '은장회', '청년회'].map(opt =>
@@ -443,21 +466,24 @@ function openBasicEdit(m) {
       <label>생년 (출생연도)
         <select name="birthDate" id="editBirthYearSelect"></select>
       </label>
-      <label>연락처
-        <input type="tel" name="phone" value="${escapeHtml(m.phone || '')}" />
-      </label>
-    </div>
-    <div class="form-row-2">
-      <label>직업 / 직장 / 학교
-        <input type="text" name="job" value="${escapeHtml(m.job || '')}" />
-      </label>
-      <label>현주소
-        <input type="text" name="address" value="${escapeHtml(m.address || '')}" />
+      <label>연락처 *
+        <input type="tel" name="phone" value="${escapeHtml(m.phone || '')}" required />
       </label>
     </div>
     <label>구원 생년월일
       <div class="date-select-group" id="editSalvationDateGroup"></div>
       <input type="hidden" name="salvationDate" id="editSalvationDateHidden" value="${escapeHtml(m.salvationDate || '')}" />
+    </label>
+    <div class="form-row-2">
+      <label>직업 / 직장 / 학교
+        <input type="text" name="job" value="${escapeHtml(m.job || '')}" />
+      </label>
+      <label>소속 가정
+        <input type="text" name="householdName" value="${escapeHtml(m.householdName || `${m.name} 가정`)}" />
+      </label>
+    </div>
+    <label>현주소
+      <input type="text" name="address" value="${escapeHtml(m.address || '')}" />
     </label>
     <div class="inline-actions">
       <button type="submit" class="btn btn-primary btn-sm">저장하기</button>
@@ -474,12 +500,15 @@ function openBasicEdit(m) {
   formEl.onsubmit = (e) => {
     e.preventDefault();
     const fd = new FormData(formEl);
+    m.name = fd.get('name').trim() || m.name;
+    m.gender = fd.get('gender');
     m.role = fd.get('role') || '봉사회';
-    m.birthDate = fd.get('birthDate');
     m.isNewcomer = fd.get('isNewcomer') === 'true';
     m.registerType = m.isNewcomer ? '새성도' : '기존성도';
+    m.birthDate = fd.get('birthDate');
     m.phone = fd.get('phone');
     m.job = fd.get('job');
+    m.householdName = (fd.get('householdName') || '').trim() || `${m.name} 가정`;
     m.address = fd.get('address');
     m.salvationDate = fd.get('salvationDate');
     saveMembers();
@@ -1182,7 +1211,7 @@ document.getElementById('formAddMember').addEventListener('submit', (e) => {
     phone: fd.get('phone').trim(),
     address: fd.get('address').trim(),
     salvationDate: fd.get('salvationDate') || '',
-    job: '',
+    job: (fd.get('job') || '').trim(),
     anniversary: '',
     emergencyContact: '',
     isHouseholdHead: true,
