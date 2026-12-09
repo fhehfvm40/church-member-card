@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=22" />
+  <link rel="stylesheet" href="styles.css?v=23" />
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body>
@@ -459,9 +459,14 @@
 
           <form id="calScheduleForm" class="visit-form hidden" style="margin-bottom:12px;">
             <div class="form-row-2">
+              <label>날짜
+                <input type="date" id="calDateInput" required />
+              </label>
               <label>시간
                 <input type="time" id="calTime" value="14:00" />
               </label>
+            </div>
+            <div class="form-row-2">
               <label>구분
                 <select id="calType">
                   <option value="가정심방">가정심방</option>
@@ -470,10 +475,10 @@
                   <option value="병원심방">병원심방</option>
                 </select>
               </label>
+              <label>대상 성도 *
+                <select id="calMemberSelect" required></select>
+              </label>
             </div>
-            <label>대상 성도 *
-              <select id="calMemberSelect" required></select>
-            </label>
             <label>담당자 (심방자)
               <input type="text" id="calAuthor" value="이목자 순장" required />
             </label>
@@ -609,7 +614,7 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=22"></script>
-  <script src="app.js?v=22"></script>
+  <script src="data.js?v=23"></script>
+  <script src="app.js?v=23"></script>
 </body>
 </html>
