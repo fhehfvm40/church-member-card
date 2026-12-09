@@ -425,8 +425,12 @@ function openBasicEdit(m) {
 
   formEl.innerHTML = `
     <div class="form-row-2">
-      <label>생년 (출생연도)
-        <select name="birthDate" id="editBirthYearSelect"></select>
+      <label>소속
+        <select name="role">
+          ${['봉사회', '어머니회', '은장회', '청년회'].map(opt =>
+            `<option value="${opt}" ${m.role === opt ? 'selected' : ''}>${opt}</option>`
+          ).join('')}
+        </select>
       </label>
       <label>구분
         <select name="isNewcomer">
@@ -436,13 +440,17 @@ function openBasicEdit(m) {
       </label>
     </div>
     <div class="form-row-2">
+      <label>생년 (출생연도)
+        <select name="birthDate" id="editBirthYearSelect"></select>
+      </label>
       <label>연락처
         <input type="tel" name="phone" value="${escapeHtml(m.phone || '')}" />
       </label>
+    </div>
+    <div class="form-row-2">
       <label>직업 / 직장 / 학교
         <input type="text" name="job" value="${escapeHtml(m.job || '')}" />
       </label>
-    </div>
       <label>현주소
         <input type="text" name="address" value="${escapeHtml(m.address || '')}" />
       </label>
@@ -466,6 +474,7 @@ function openBasicEdit(m) {
   formEl.onsubmit = (e) => {
     e.preventDefault();
     const fd = new FormData(formEl);
+    m.role = fd.get('role') || '봉사회';
     m.birthDate = fd.get('birthDate');
     m.isNewcomer = fd.get('isNewcomer') === 'true';
     m.registerType = m.isNewcomer ? '새성도' : '기존성도';
@@ -765,7 +774,7 @@ function buildMemberPdfBody(m) {
   <div class="top">
     <div class="photo">${m.avatar ? `<img src="${m.avatar}" />` : '사진'}</div>
     <table>
-      <tr><th>성 명</th><td><b>${escapeHtml(m.name)}</b> (${escapeHtml(m.gender)})</td><th>직 분</th><td>${escapeHtml(m.role)}</td></tr>
+      <tr><th>성 명</th><td><b>${escapeHtml(m.name)}</b> (${escapeHtml(m.gender)})</td><th>소 속</th><td>${escapeHtml(m.role)}</td></tr>
       <tr><th>생 년</th><td>${escapeHtml(bInfo.label)}</td><th>구원 생년월일</th><td>${escapeHtml(m.salvationDate || '-')}</td></tr>
       <tr><th>연 락 처</th><td>${escapeHtml(m.phone || '-')}</td><th>직업/학교</th><td>${escapeHtml(m.job || '-')}</td></tr>
       <tr><th>현 주 소</th><td colspan="3">${escapeHtml(m.address || '-')}</td></tr>
@@ -1547,7 +1556,7 @@ function mapExcelRowToMember(row, idx) {
   const name = String(get('이름', '성명')).trim();
   if (!name) return null;
 
-  const role = String(get('직분') || '성도').trim();
+  const role = String(get('소속', '직분') || '봉사회').trim();
   const genderRaw = String(get('성별') || '여').trim();
   const gender = genderRaw.includes('남') ? '남' : '여';
   const birthRaw = String(get('생년', '출생연도', '생년월일') || '').trim();
@@ -1609,7 +1618,7 @@ document.getElementById('btnDownloadExcelTemplate').addEventListener('click', ()
   const sampleRows = [
     {
       '이름': '홍길동',
-      '직분': '성도',
+      '소속': '봉사회',
       '성별': '남',
       '연락처': '010-1234-5678',
       '생년': '1985',
@@ -1635,7 +1644,7 @@ document.getElementById('btnExportCurrentExcel').addEventListener('click', () =>
   if (members.length === 0) return showToast('내보낼 성도 정보가 없습니다.');
   const rows = members.map(m => ({
     '이름': m.name,
-    '직분': m.role,
+    '소속': m.role,
     '성별': m.gender,
     '연락처': m.phone || '',
     '생년': m.birthDate ? String(m.birthDate).slice(0, 4) : '',
@@ -1676,7 +1685,7 @@ document.getElementById('excelFileInput').addEventListener('change', async (e) =
     document.getElementById('excelPreviewCount').textContent = `총 ${pendingExcelMembers.length}명 인식됨`;
     const tableEl = document.getElementById('excelPreviewTable');
     tableEl.innerHTML = `
-      <thead><tr><th>이름</th><th>직분</th><th>연락처</th><th>생년</th><th>구원 생년월일</th><th>소속 가정</th></tr></thead>
+      <thead><tr><th>이름</th><th>소속</th><th>연락처</th><th>생년</th><th>구원 생년월일</th><th>소속 가정</th></tr></thead>
       <tbody>
         ${pendingExcelMembers.slice(0, 30).map(m => `
           <tr>
