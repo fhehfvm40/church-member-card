@@ -1482,6 +1482,61 @@ function renderCalendar() {
   }).join('');
 
   renderCalendarDayEvents();
+  renderCalendarMonthSummary();
+}
+
+function renderCalendarMonthSummary() {
+  const ymPrefix = `${calYear}-${String(calMonth + 1).padStart(2, '0')}`;
+  document.getElementById('calMonthSummaryTitle').textContent = `📋 ${calYear}년 ${calMonth + 1}월 전체 심방 내역`;
+
+  const allEvents = [];
+  schedules.forEach(s => {
+    if ((s.date || '').startsWith(ymPrefix)) {
+      allEvents.push({ ...s, kind: 'planned', prayer: '' });
+    }
+  });
+  members.forEach(m => {
+    (m.visitations || []).forEach(v => {
+      if ((v.date || '').startsWith(ymPrefix)) {
+        allEvents.push({
+          id: v.id,
+          date: v.date,
+          time: '',
+          type: v.type,
+          memberId: m.id,
+          memberName: m.name,
+          author: v.author,
+          note: v.note,
+          prayer: v.prayer || '',
+          kind: 'done'
+        });
+      }
+    });
+  });
+
+  allEvents.sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.time || '').localeCompare(b.time || ''));
+  document.getElementById('calMonthSummaryCount').textContent = `${allEvents.length}건`;
+
+  const listEl = document.getElementById('calMonthSummaryList');
+  if (allEvents.length === 0) {
+    listEl.innerHTML = `<div class="empty-state" style="padding:18px 10px;"><p>${calMonth + 1}월에 등록된 심방 일정 및 기록이 없습니다.</p></div>`;
+    return;
+  }
+
+  listEl.innerHTML = allEvents.map(ev => `
+    <div class="cal-summary-row">
+      <div class="cal-summary-top">
+        <div>
+          <span class="cal-summary-date">${escapeHtml(ev.date.slice(5).replace('-', '.'))}${ev.time ? ' ' + escapeHtml(ev.time) : ''}</span>
+          <span class="visit-type-badge">${ev.kind === 'planned' ? '예정' : '완료'} · ${escapeHtml(ev.type)}</span>
+          <span class="cal-event-title" data-cal-member="${escapeHtml(ev.memberId || '')}">${escapeHtml(ev.memberName)}</span>
+        </div>
+        <span class="cal-event-meta">담당: ${escapeHtml(ev.author || '-')}</span>
+      </div>
+      ${ev.note ? `<div style="font-size:0.84rem;">${escapeHtml(ev.note)}</div>` : ''}
+      ${ev.prayer ? `<div style="font-size:0.8rem;color:var(--primary);">🙏 ${escapeHtml(ev.prayer)}</div>` : ''}
+    </div>
+  `).join('');
 }
 
 function renderCalendarDayEvents() {
@@ -1805,6 +1860,17 @@ document.getElementById('btnApplyExcelImport').addEventListener('click', () => {
   renderDetail();
   document.getElementById('modalExcelImport').classList.add('hidden');
   showToast(`${pendingExcelMembers.length}명의 성도 정보가 바로 적용되었습니다!`);
+});
+
+document.getElementById('calMonthSummaryList').addEventListener('click', (e) => {
+  const memberLink = e.target.closest('.cal-event-title[data-cal-member]');
+  if (memberLink && memberLink.dataset.calMember) {
+    selectedId = memberLink.dataset.calMember;
+    document.getElementById('modalCalendar').classList.add('hidden');
+    workspaceEl.classList.add('mobile-detail');
+    renderMemberList();
+    renderDetail();
+  }
 });
 
 // Fellowship Journal (교제장)
