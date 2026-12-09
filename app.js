@@ -1,5 +1,6 @@
 const STORAGE_KEY = 'grace_church_members_v2';
 const SCHEDULES_STORAGE_KEY = 'grace_church_schedules_v2';
+const JOURNALS_STORAGE_KEY = 'grace_church_journals_v1';
 const TITLE_STORAGE_KEY = 'grace_church_title_v1';
 const CLOUD_SB_URL_KEY = 'grace_church_sb_url_v1';
 const CLOUD_SB_KEY_KEY = 'grace_church_sb_key_v1';
@@ -29,6 +30,9 @@ let sbUrl = (localStorage.getItem(CLOUD_SB_URL_KEY) || DEFAULT_SB_URL).replace(/
 let sbKey = localStorage.getItem(CLOUD_SB_KEY_KEY) || DEFAULT_SB_KEY;
 let members = loadMembers();
 let schedules = loadSchedules();
+let journals = loadJournals();
+let selectedJournalId = null;
+let editingJournalId = null;
 let syncVersion = 0;
 
 // Calendar State
@@ -70,16 +74,28 @@ function loadSchedules() {
     const raw = localStorage.getItem(SCHEDULES_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
+      if (Array.isArray(parsed)) return parsed.filter(x => x && x.id !== '__journals__');
     }
   } catch (e) {}
   return structuredClone(INITIAL_SCHEDULES);
+}
+
+function loadJournals() {
+  try {
+    const raw = localStorage.getItem(JOURNALS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) {}
+  return [];
 }
 
 function saveMembers() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
     localStorage.setItem(SCHEDULES_STORAGE_KEY, JSON.stringify(schedules));
+    localStorage.setItem(JOURNALS_STORAGE_KEY, JSON.stringify(journals));
   } catch (e) {
     console.warn('localStorage save error:', e);
     showToast('저장 공간이 부족하여 일부 이미지가 저장되지 않을 수 있습니다.');
@@ -109,7 +125,15 @@ function applyIncomingState(data) {
     if (!isEditingAny) renderDetail();
   }
   if (Array.isArray(data.schedules)) {
-    schedules = data.schedules;
+    const journalPack = data.schedules.find(x => x && x.id === '__journals__');
+    if (journalPack && Array.isArray(journalPack.items)) {
+      journals = journalPack.items;
+      localStorage.setItem(JOURNALS_STORAGE_KEY, JSON.stringify(journals));
+      if (!document.getElementById('modalJournal').classList.contains('hidden')) {
+        renderJournalList();
+      }
+    }
+    schedules = data.schedules.filter(x => x && x.id !== '__journals__');
     localStorage.setItem(SCHEDULES_STORAGE_KEY, JSON.stringify(schedules));
     if (!document.getElementById('modalCalendar').classList.contains('hidden')) {
       renderCalendar();
@@ -128,7 +152,8 @@ function getSupabaseHeaders(extra = {}) {
 async function pushSharedState() {
   const nextVersion = Date.now();
   syncVersion = Math.max(syncVersion + 1, nextVersion);
-  const payload = { version: syncVersion, appTitle, members, schedules };
+  const packedSchedules = [...schedules, { id: '__journals__', items: journals }];
+  const payload = { version: syncVersion, appTitle, members, schedules: packedSchedules };
 
   if (sbUrl && sbKey) {
     try {
@@ -143,7 +168,7 @@ async function pushSharedState() {
           version: syncVersion,
           app_title: appTitle,
           members,
-          schedules,
+          schedules: packedSchedules,
           updated_at: new Date().toISOString()
         })
       });
@@ -1769,6 +1794,154 @@ document.getElementById('btnApplyExcelImport').addEventListener('click', () => {
   renderDetail();
   document.getElementById('modalExcelImport').classList.add('hidden');
   showToast(`${pendingExcelMembers.length}명의 성도 정보가 바로 적용되었습니다!`);
+});
+
+// Fellowship Journal (교제장)
+function formatKoreanTimestamp(isoStr) {
+  const d = isoStr ? new Date(isoStr) : new Date();
+  const days = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+  const h = d.getHours();
+  const ampm = h < 12 ? '오전' : '오후';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  const min = String(d.getMinutes()).padStart(2, '0');
+  return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${days[d.getDay()]} ${ampm} ${h12}:${min}`;
+}
+
+function showJournalSection(mode) {
+  document.getElementById('journalListView').classList.toggle('hidden', mode !== 'list');
+  document.getElementById('journalDetailView').classList.toggle('hidden', mode !== 'detail');
+  document.getElementById('journalForm').classList.toggle('hidden', mode !== 'form');
+}
+
+function renderJournalList() {
+  const listEl = document.getElementById('journalListView');
+  const sorted = [...journals].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  if (sorted.length === 0) {
+    listEl.innerHTML = `<div class="empty-state" style="padding:36px 12px;"><p>작성된 교제장이 없습니다. 상단 '+ 교제 작성'을 눌러 기록해 보세요.</p></div>`;
+    return;
+  }
+  listEl.innerHTML = sorted.map(j => `
+    <div class="journal-item" data-journal-id="${j.id}">
+      <div class="journal-item-top">
+        <span class="journal-item-title">${escapeHtml(j.title)}</span>
+        <span class="journal-item-date">${escapeHtml((j.date || '').replace(/-/g, '.'))}</span>
+      </div>
+      <div class="journal-item-preview">${escapeHtml((j.content || '').replace(/\n+/g, ' '))}</div>
+    </div>
+  `).join('');
+}
+
+function renderJournalDetail(id) {
+  const j = journals.find(x => x.id === id);
+  if (!j) {
+    showJournalSection('list');
+    renderJournalList();
+    return;
+  }
+  selectedJournalId = j.id;
+  const formattedDate = (j.date || '').replace(/-/g, '.');
+  document.getElementById('journalSheet').innerHTML = `
+    <h2 class="journal-sheet-heading">교제 내용</h2>
+    <p class="journal-sheet-time">${escapeHtml(j.createdAtText || formatKoreanTimestamp(j.createdAt))}</p>
+    <table class="journal-table">
+      <tr><th>날짜</th><td>${escapeHtml(formattedDate)}</td></tr>
+      <tr><th>모임명</th><td>${escapeHtml(j.title)}</td></tr>
+      <tr><th>내용</th><td>${escapeHtml(j.content || '')}</td></tr>
+      <tr><th>생각</th><td>${escapeHtml(j.thought || '')}</td></tr>
+    </table>
+  `;
+  showJournalSection('detail');
+}
+
+document.getElementById('btnOpenJournal').addEventListener('click', () => {
+  showJournalSection('list');
+  renderJournalList();
+  document.getElementById('modalJournal').classList.remove('hidden');
+});
+
+document.getElementById('btnNewJournal').addEventListener('click', () => {
+  editingJournalId = null;
+  document.getElementById('journalDateInput').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('journalTitleInput').value = '';
+  document.getElementById('journalContentInput').value = '';
+  document.getElementById('journalThoughtInput').value = '';
+  showJournalSection('form');
+});
+
+document.getElementById('btnBackJournalList').addEventListener('click', () => {
+  showJournalSection('list');
+  renderJournalList();
+});
+
+document.getElementById('btnCancelJournalForm').addEventListener('click', () => {
+  if (editingJournalId) renderJournalDetail(editingJournalId);
+  else {
+    showJournalSection('list');
+    renderJournalList();
+  }
+});
+
+document.getElementById('journalListView').addEventListener('click', (e) => {
+  const item = e.target.closest('.journal-item[data-journal-id]');
+  if (!item) return;
+  renderJournalDetail(item.dataset.journalId);
+});
+
+document.getElementById('btnEditJournal').addEventListener('click', () => {
+  const j = journals.find(x => x.id === selectedJournalId);
+  if (!j) return;
+  editingJournalId = j.id;
+  document.getElementById('journalDateInput').value = j.date || '';
+  document.getElementById('journalTitleInput').value = j.title || '';
+  document.getElementById('journalContentInput').value = j.content || '';
+  document.getElementById('journalThoughtInput').value = j.thought || '';
+  showJournalSection('form');
+});
+
+document.getElementById('btnDeleteJournal').addEventListener('click', () => {
+  if (!selectedJournalId) return;
+  journals = journals.filter(x => x.id !== selectedJournalId);
+  selectedJournalId = null;
+  saveMembers();
+  showJournalSection('list');
+  renderJournalList();
+  showToast('교제장 기록이 삭제되었습니다.');
+});
+
+document.getElementById('journalForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const date = document.getElementById('journalDateInput').value;
+  const title = document.getElementById('journalTitleInput').value.trim();
+  const content = document.getElementById('journalContentInput').value;
+  const thought = document.getElementById('journalThoughtInput').value;
+
+  if (editingJournalId) {
+    const j = journals.find(x => x.id === editingJournalId);
+    if (j) {
+      j.date = date;
+      j.title = title;
+      j.content = content;
+      j.thought = thought;
+      selectedJournalId = j.id;
+    }
+  } else {
+    const nowIso = new Date().toISOString();
+    const newJ = {
+      id: 'j_' + Date.now(),
+      date,
+      title,
+      content,
+      thought,
+      createdAt: nowIso,
+      createdAtText: formatKoreanTimestamp(nowIso)
+    };
+    journals.unshift(newJ);
+    selectedJournalId = newJ.id;
+  }
+
+  saveMembers();
+  renderJournalDetail(selectedJournalId);
+  showToast('교제장이 저장되었습니다.');
 });
 
 // Initial Render & Real-time Sync
