@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20" />
+  <link rel="stylesheet" href="styles.css?v=21" />
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body>
@@ -563,6 +563,7 @@
           <div class="journal-detail-nav">
             <button type="button" id="btnBackJournalList" class="btn btn-ghost btn-xs">← 목록으로</button>
             <div style="display:flex;gap:6px;">
+              <button type="button" id="btnJournalPdf" class="btn btn-outline btn-xs">📄 PDF</button>
               <button type="button" id="btnEditJournal" class="btn btn-outline btn-xs">수정</button>
               <button type="button" id="btnDeleteJournal" class="btn btn-outline btn-xs" style="color:var(--danger);border-color:#f1c6c2;">삭제</button>
             </div>
@@ -580,8 +581,11 @@
               <input type="text" id="journalTitleInput" required placeholder="예: 아침 임원 교제" />
             </label>
           </div>
-          <label>내용 *
-            <textarea id="journalContentInput" rows="8" required placeholder="1. &#10;---> &#10;2. "></textarea>
+          <label>간증 *
+            <textarea id="journalContentInput" rows="7" required placeholder="1. &#10;---> &#10;2. "></textarea>
+          </label>
+          <label>기도부탁
+            <textarea id="journalPrayerInput" rows="3" placeholder="함께 나눈 기도부탁을 적어주세요"></textarea>
           </label>
           <label>생각
             <textarea id="journalThoughtInput" rows="3" placeholder="느낀 점이나 적용할 내용을 적어주세요"></textarea>
@@ -598,7 +602,7 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=20"></script>
-  <script src="app.js?v=20"></script>
+  <script src="data.js?v=21"></script>
+  <script src="app.js?v=21"></script>
 </body>
 </html>
