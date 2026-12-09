@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=17" />
+  <link rel="stylesheet" href="styles.css?v=18" />
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body>
@@ -61,8 +61,8 @@
           <div class="filter-only-visit">
             <div class="member-type-filter" id="memberTypeFilter" role="group" aria-label="성도 구분 필터">
               <button type="button" class="type-pill active" data-type="all">전체 <span id="countTypeAll">0</span></button>
-              <button type="button" class="type-pill" data-type="existing">기존성도 <span id="countTypeExisting">0</span></button>
-              <button type="button" class="type-pill" data-type="new">새성도 <span id="countTypeNew">0</span></button>
+              <button type="button" class="type-pill" data-type="existing">성도 <span id="countTypeExisting">0</span></button>
+              <button type="button" class="type-pill" data-type="new">새영혼 <span id="countTypeNew">0</span></button>
             </div>
             <label class="visit-filter-check">
               <input type="checkbox" id="chkFilterNeedsVisit" />
@@ -103,7 +103,7 @@
                   <h2 id="profileName">김은혜</h2>
                   <span class="role-badge" id="profileRole">권사</span>
                   <span class="gender-tag" id="profileGender">여</span>
-                  <span class="newcomer-badge" id="profileNewcomer">기존성도</span>
+                  <span class="newcomer-badge" id="profileNewcomer">성도</span>
                 </div>
                 <div class="birthday-row" id="profileBirthdayBadge"></div>
               </div>
@@ -276,8 +276,8 @@
           </label>
           <label>구분
             <select name="isNewcomer">
-              <option value="false">기존성도</option>
-              <option value="true">새성도</option>
+              <option value="false">성도</option>
+              <option value="true">새영혼</option>
             </select>
           </label>
         </div>
@@ -518,7 +518,7 @@
             <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" />
           </label>
           <p class="section-desc" style="margin-top:6px;">
-            지원 항목: 이름, 소속, 성별, 연락처, 생년, 구원 생년월일, 구분(기존성도/새성도), 현주소, 직업/학교, 소속 가정, 봉사 부서, 고정 기도제목, 심방 필요(O/X)
+            지원 항목: 이름, 소속, 성별, 연락처, 생년, 구원 생년월일, 구분(성도/새영혼), 현주소, 직업/학교, 소속 가정, 봉사 부서, 고정 기도제목, 심방 필요(O/X)
           </p>
         </div>
 
@@ -546,7 +546,7 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=17"></script>
-  <script src="app.js?v=17"></script>
+  <script src="data.js?v=18"></script>
+  <script src="app.js?v=18"></script>
 </body>
 </html>
