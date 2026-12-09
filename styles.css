@@ -669,6 +669,22 @@ body {
   color: var(--danger);
 }
 
+.btn-inline-edit {
+  border: none;
+  background: transparent;
+  color: var(--primary);
+  font-size: 0.76rem;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-family: inherit;
+  font-weight: 600;
+}
+
+.btn-inline-edit:hover {
+  background: var(--primary-soft);
+}
+
 .family-card .btn-inline-del {
   position: absolute;
   top: 8px;
