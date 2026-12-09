@@ -265,23 +265,40 @@ function getBirthdayInfo(member) {
   return { label: `${yearMatch[1]}년생`, isThisMonth: false, dDayText: '' };
 }
 
-function getFilteredMembers() {
-  return members.filter(m => {
-    if (memberTypeFilter === 'existing' && m.isNewcomer) return false;
-    if (memberTypeFilter === 'new' && !m.isNewcomer) return false;
-    if (onlyNeedsVisit && !m.needsVisit) return false;
+const ROLE_ORDER = { '은장회': 1, '봉사회': 2, '어머니회': 3, '청년회': 4 };
 
-    if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase();
-      const hay = [
-        m.name, m.role, m.job,
-        m.isNewcomer ? '새영혼 새성도 새가족' : '성도 기존성도',
-        ...(m.ministries || [])
-      ].join(' ').toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
-    return true;
-  });
+function getRoleColorClass(role) {
+  if (role === '은장회') return 'role-eunjang';
+  if (role === '봉사회') return 'role-bongsa';
+  if (role === '어머니회') return 'role-eomeoni';
+  if (role === '청년회') return 'role-cheongnyeon';
+  return '';
+}
+
+function getFilteredMembers() {
+  return members
+    .filter(m => {
+      if (memberTypeFilter === 'existing' && m.isNewcomer) return false;
+      if (memberTypeFilter === 'new' && !m.isNewcomer) return false;
+      if (onlyNeedsVisit && !m.needsVisit) return false;
+
+      if (searchQuery.trim()) {
+        const q = searchQuery.trim().toLowerCase();
+        const hay = [
+          m.name, m.role, m.job,
+          m.isNewcomer ? '새영혼 새성도 새가족' : '성도 기존성도',
+          ...(m.ministries || [])
+        ].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      const oa = ROLE_ORDER[a.role] || 99;
+      const ob = ROLE_ORDER[b.role] || 99;
+      if (oa !== ob) return oa - ob;
+      return (a.name || '').localeCompare(b.name || '', 'ko');
+    });
 }
 
 function updateFilterCounts() {
@@ -319,7 +336,7 @@ function renderMemberList() {
         <div class="item-info">
           <div class="item-top">
             <span class="item-name">${escapeHtml(m.name)}</span>
-            <span class="item-role">${escapeHtml(m.role)}</span>
+            <span class="item-role ${getRoleColorClass(m.role)}">${escapeHtml(m.role)}</span>
           </div>
           <div class="item-sub">${escapeHtml(m.phone)}</div>
           ${badges.length ? `<div class="item-badges">${badges.join('')}</div>` : ''}
@@ -344,7 +361,9 @@ function renderDetail() {
   avatarEl.innerHTML = m.avatar ? `<img src="${m.avatar}" alt="${m.name}" />` : m.name.slice(0, 1);
 
   document.getElementById('profileName').textContent = m.name;
-  document.getElementById('profileRole').textContent = m.role;
+  const roleEl = document.getElementById('profileRole');
+  roleEl.textContent = m.role;
+  roleEl.className = `role-badge ${getRoleColorClass(m.role)}`;
   document.getElementById('profileGender').textContent = m.gender;
   const typeBadge = document.getElementById('profileNewcomer');
   typeBadge.textContent = m.isNewcomer ? '새영혼' : '성도';
