@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=16" />
+  <link rel="stylesheet" href="styles.css?v=17" />
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body>
@@ -258,6 +258,14 @@
           <label>이름 *
             <input type="text" name="name" required placeholder="홍길동" />
           </label>
+          <label>성별
+            <select name="gender">
+              <option value="여">여</option>
+              <option value="남">남</option>
+            </select>
+          </label>
+        </div>
+        <div class="form-row-2">
           <label>소속
             <select name="role">
               <option value="봉사회">봉사회</option>
@@ -266,22 +274,6 @@
               <option value="청년회">청년회</option>
             </select>
           </label>
-        </div>
-        <div class="form-row-2">
-          <label>성별
-            <select name="gender">
-              <option value="여">여</option>
-              <option value="남">남</option>
-            </select>
-          </label>
-          <label>연락처 *
-            <input type="tel" name="phone" required placeholder="010-1234-5678" />
-          </label>
-        </div>
-        <div class="form-row-2">
-          <label>생년 (출생연도)
-            <select name="birthDate" id="addBirthYearSelect"></select>
-          </label>
           <label>구분
             <select name="isNewcomer">
               <option value="false">기존성도</option>
@@ -289,18 +281,29 @@
             </select>
           </label>
         </div>
+        <div class="form-row-2">
+          <label>생년 (출생연도)
+            <select name="birthDate" id="addBirthYearSelect"></select>
+          </label>
+          <label>연락처 *
+            <input type="tel" name="phone" required placeholder="010-1234-5678" />
+          </label>
+        </div>
         <label>구원 생년월일
           <div class="date-select-group" data-date-group="addSalvationDate"></div>
           <input type="hidden" name="salvationDate" id="addSalvationDateHidden" />
         </label>
         <div class="form-row-2">
-          <label>현주소
-            <input type="text" name="address" placeholder="예: 서울시 서초구 반포대로 123" />
+          <label>직업 / 직장 / 학교
+            <input type="text" name="job" placeholder="예: 회사원, 초등학생" />
           </label>
           <label>소속 가정
             <input type="text" name="householdName" placeholder="예: 홍길동 가정 (미입력 시 자동)" />
           </label>
         </div>
+        <label>현주소
+          <input type="text" name="address" placeholder="예: 서울시 서초구 반포대로 123" />
+        </label>
         <label>기도제목 / 메모
           <textarea name="pinnedPrayer" rows="2" placeholder="첫 방문 기도제목 또는 메모"></textarea>
         </label>
@@ -543,7 +546,7 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=16"></script>
-  <script src="app.js?v=16"></script>
+  <script src="data.js?v=17"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>
