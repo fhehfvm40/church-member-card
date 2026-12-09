@@ -356,9 +356,29 @@ body {
   font-size: 0.74rem;
   color: var(--primary);
   background: #e9effa;
-  padding: 1px 6px;
+  padding: 2px 7px;
   border-radius: 6px;
-  font-weight: 600;
+  font-weight: 700;
+}
+
+.role-eunjang {
+  background: #f3e8ff !important;
+  color: #6b21a8 !important;
+}
+
+.role-bongsa {
+  background: #e0f2fe !important;
+  color: #0369a1 !important;
+}
+
+.role-eomeoni {
+  background: #fce7f3 !important;
+  color: #be185d !important;
+}
+
+.role-cheongnyeon {
+  background: #d1fae5 !important;
+  color: #047857 !important;
 }
 
 .item-sub {
