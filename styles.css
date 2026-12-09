@@ -1229,6 +1229,112 @@ input:focus, select:focus, textarea:focus {
   top: 0;
 }
 
+/* Fellowship Journal (교제장) */
+.journal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 62dvh;
+  overflow-y: auto;
+}
+
+.journal-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  background: var(--surface-subtle);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.journal-item:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.journal-item-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.journal-item-title {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--text);
+}
+
+.journal-item-date {
+  font-size: 0.78rem;
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.journal-item-preview {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.journal-detail-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.journal-sheet {
+  background: #fff;
+  padding: 4px 2px;
+}
+
+.journal-sheet-heading {
+  font-size: 1.35rem;
+  font-weight: 800;
+  margin: 0 0 8px;
+  padding-bottom: 8px;
+  border-bottom: 2.5px solid #1c2434;
+  display: inline-block;
+  min-width: 170px;
+}
+
+.journal-sheet-time {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  margin: 0 0 12px;
+}
+
+.journal-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.journal-table th,
+.journal-table td {
+  border: 1px solid #8c96a8;
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.journal-table th {
+  width: 82px;
+  background: #fff;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.journal-table td {
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.6;
+}
+
 .pdf-preview-paper table {
   width: 100%;
   border-collapse: collapse;
