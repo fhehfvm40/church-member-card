@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=13" />
+  <link rel="stylesheet" href="styles.css?v=14" />
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body>
@@ -274,21 +274,8 @@
           </label>
         </div>
         <div class="form-row-2">
-          <label>생년월일
-            <div class="date-select-group" data-date-group="addBirthDate"></div>
-            <input type="hidden" name="birthDate" id="addBirthDateHidden" />
-          </label>
-          <label>양력/음력
-            <select name="birthType">
-              <option value="양력">양력</option>
-              <option value="음력">음력</option>
-            </select>
-          </label>
-        </div>
-        <div class="form-row-2">
-          <label>구원 생년월일
-            <div class="date-select-group" data-date-group="addSalvationDate"></div>
-            <input type="hidden" name="salvationDate" id="addSalvationDateHidden" />
+          <label>생년 (출생연도)
+            <select name="birthDate" id="addBirthYearSelect"></select>
           </label>
           <label>구분
             <select name="isNewcomer">
@@ -297,6 +284,10 @@
             </select>
           </label>
         </div>
+        <label>구원 생년월일
+          <div class="date-select-group" data-date-group="addSalvationDate"></div>
+          <input type="hidden" name="salvationDate" id="addSalvationDateHidden" />
+        </label>
         <div class="form-row-2">
           <label>현주소
             <input type="text" name="address" placeholder="예: 서울시 서초구 반포대로 123" />
@@ -519,7 +510,7 @@
             <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" />
           </label>
           <p class="section-desc" style="margin-top:6px;">
-            지원 항목: 이름, 직분, 성별, 연락처, 생년월일, 양력/음력, 구원 생년월일, 구분(기존교인/새가족), 현주소, 직업/학교, 소속 가정, 봉사 부서, 고정 기도제목, 심방 필요(O/X)
+            지원 항목: 이름, 직분, 성별, 연락처, 생년, 구원 생년월일, 구분(기존교인/새가족), 현주소, 직업/학교, 소속 가정, 봉사 부서, 고정 기도제목, 심방 필요(O/X)
           </p>
         </div>
 
@@ -547,7 +538,7 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=13"></script>
-  <script src="app.js?v=13"></script>
+  <script src="data.js?v=14"></script>
+  <script src="app.js?v=14"></script>
 </body>
 </html>
