@@ -257,35 +257,10 @@ function getSolarDateForLunarThisYear(birthDateStr) {
 }
 
 function getBirthdayInfo(member) {
-  if (!member.birthDate) return { label: '생일 미등록', isThisMonth: false, dDayText: '' };
-  const today = new Date();
-  const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  let solarDate;
-
-  if (member.birthType === '음력') {
-    solarDate = getSolarDateForLunarThisYear(member.birthDate);
-  } else {
-    const [, m, d] = member.birthDate.split('-').map(Number);
-    solarDate = new Date(today.getFullYear(), m - 1, d);
-  }
-
-  if (!solarDate) {
-    return { label: `${member.birthDate} (${member.birthType})`, isThisMonth: false, dDayText: '' };
-  }
-
-  const isThisMonth = solarDate.getMonth() === today.getMonth();
-  const solarStr = `${solarDate.getMonth() + 1}.${solarDate.getDate()}`;
-  const diffDays = Math.round((solarDate - todayStart) / 86400000);
-
-  let dDayText = '';
-  if (diffDays === 0) dDayText = '🎉 오늘 생일!';
-  else if (diffDays > 0 && diffDays <= 14) dDayText = `D-${diffDays}`;
-
-  const label = member.birthType === '음력'
-    ? `${member.birthDate} (음력 · 올해 양력 ${solarStr})`
-    : `${member.birthDate} (양력)`;
-
-  return { label, isThisMonth, dDayText, solarStr };
+  const raw = String(member.birthDate || '').trim();
+  const yearMatch = raw.match(/^(\d{4})/);
+  if (!yearMatch) return { label: '생년 미등록', isThisMonth: false, dDayText: '' };
+  return { label: `${yearMatch[1]}년생`, isThisMonth: false, dDayText: '' };
 }
 
 function getFilteredMembers() {
@@ -393,9 +368,8 @@ function renderBasicTab(m) {
 
   viewEl.innerHTML = `
     <div class="info-box">
-      <div class="info-label">생년월일 (양력/음력)</div>
+      <div class="info-label">생년 (출생연도)</div>
       <div class="info-value">${escapeHtml(bInfo.label)}</div>
-      ${bInfo.dDayText ? `<div class="info-sub">${bInfo.dDayText}</div>` : ''}
     </div>
     <div class="info-box">
       <div class="info-label">연락처</div>
@@ -419,6 +393,17 @@ function renderBasicTab(m) {
   `;
 }
 
+function populateYearSelect(selectEl, selectedValue = '') {
+  if (!selectEl) return;
+  const initY = String(selectedValue || '').slice(0, 4);
+  const currentYear = new Date().getFullYear();
+  let opts = `<option value="">생년 선택</option>`;
+  for (let y = currentYear; y >= 1925; y--) {
+    opts += `<option value="${y}" ${String(y) === initY ? 'selected' : ''}>${y}년</option>`;
+  }
+  selectEl.innerHTML = opts;
+}
+
 function openBasicEdit(m) {
   const viewEl = document.getElementById('basicView');
   const formEl = document.getElementById('basicForm');
@@ -428,44 +413,31 @@ function openBasicEdit(m) {
 
   formEl.innerHTML = `
     <div class="form-row-2">
-      <label>생년월일
-        <div class="date-select-group" id="editBirthDateGroup"></div>
-        <input type="hidden" name="birthDate" id="editBirthDateHidden" value="${escapeHtml(m.birthDate || '')}" />
+      <label>생년 (출생연도)
+        <select name="birthDate" id="editBirthYearSelect"></select>
       </label>
-      <label>양력 / 음력
-        <select name="birthType">
-          <option value="양력" ${m.birthType === '양력' ? 'selected' : ''}>양력</option>
-          <option value="음력" ${m.birthType === '음력' ? 'selected' : ''}>음력</option>
-        </select>
-      </label>
-    </div>
-    <div class="form-row-2">
       <label>연락처
         <input type="tel" name="phone" value="${escapeHtml(m.phone || '')}" />
       </label>
+    </div>
+    <div class="form-row-2">
       <label>직업 / 직장 / 학교
         <input type="text" name="job" value="${escapeHtml(m.job || '')}" />
       </label>
-    </div>
-    <div class="form-row-2">
       <label>현주소
         <input type="text" name="address" value="${escapeHtml(m.address || '')}" />
       </label>
-      <label>구원 생년월일
-        <div class="date-select-group" id="editSalvationDateGroup"></div>
-        <input type="hidden" name="salvationDate" id="editSalvationDateHidden" value="${escapeHtml(m.salvationDate || '')}" />
-      </label>
     </div>
+    <label>구원 생년월일
+      <div class="date-select-group" id="editSalvationDateGroup"></div>
+      <input type="hidden" name="salvationDate" id="editSalvationDateHidden" value="${escapeHtml(m.salvationDate || '')}" />
+    </label>
     <div class="inline-actions">
       <button type="submit" class="btn btn-primary btn-sm">저장하기</button>
     </div>
   `;
 
-  mountDateSelects(
-    document.getElementById('editBirthDateGroup'),
-    document.getElementById('editBirthDateHidden'),
-    m.birthDate || ''
-  );
+  populateYearSelect(document.getElementById('editBirthYearSelect'), m.birthDate || '');
   mountDateSelects(
     document.getElementById('editSalvationDateGroup'),
     document.getElementById('editSalvationDateHidden'),
@@ -476,7 +448,6 @@ function openBasicEdit(m) {
     e.preventDefault();
     const fd = new FormData(formEl);
     m.birthDate = fd.get('birthDate');
-    m.birthType = fd.get('birthType');
     m.phone = fd.get('phone');
     m.job = fd.get('job');
     m.address = fd.get('address');
@@ -766,7 +737,7 @@ function buildMemberPdfBody(m) {
     <div class="photo">${m.avatar ? `<img src="${m.avatar}" />` : '사진'}</div>
     <table>
       <tr><th>성 명</th><td><b>${escapeHtml(m.name)}</b> (${escapeHtml(m.gender)})</td><th>직 분</th><td>${escapeHtml(m.role)}</td></tr>
-      <tr><th>생년월일</th><td>${escapeHtml(bInfo.label)}</td><th>구원 생년월일</th><td>${escapeHtml(m.salvationDate || '-')}</td></tr>
+      <tr><th>생 년</th><td>${escapeHtml(bInfo.label)}</td><th>구원 생년월일</th><td>${escapeHtml(m.salvationDate || '-')}</td></tr>
       <tr><th>연 락 처</th><td>${escapeHtml(m.phone || '-')}</td><th>직업/학교</th><td>${escapeHtml(m.job || '-')}</td></tr>
       <tr><th>현 주 소</th><td colspan="3">${escapeHtml(m.address || '-')}</td></tr>
     </table>
@@ -1145,11 +1116,7 @@ document.getElementById('btnClearAddAvatar').addEventListener('click', resetAddA
 
 document.getElementById('btnAddMember').addEventListener('click', () => {
   resetAddAvatarPreview();
-  mountDateSelects(
-    document.querySelector('[data-date-group="addBirthDate"]'),
-    document.getElementById('addBirthDateHidden'),
-    ''
-  );
+  populateYearSelect(document.getElementById('addBirthYearSelect'), '');
   mountDateSelects(
     document.querySelector('[data-date-group="addSalvationDate"]'),
     document.getElementById('addSalvationDateHidden'),
@@ -1172,8 +1139,8 @@ document.getElementById('formAddMember').addEventListener('submit', (e) => {
     myGroup: true,
     group: '',
     org: '',
-    birthDate: fd.get('birthDate'),
-    birthType: fd.get('birthType'),
+    birthDate: fd.get('birthDate') || '',
+    birthType: '',
     phone: fd.get('phone').trim(),
     address: fd.get('address').trim(),
     salvationDate: fd.get('salvationDate') || '',
@@ -1554,8 +1521,9 @@ function mapExcelRowToMember(row, idx) {
   const role = String(get('직분') || '성도').trim();
   const genderRaw = String(get('성별') || '여').trim();
   const gender = genderRaw.includes('남') ? '남' : '여';
-  const birthTypeRaw = String(get('양력/음력', '음양력', '음력여부') || '양력').trim();
-  const birthType = birthTypeRaw.includes('음') ? '음력' : '양력';
+  const birthRaw = String(get('생년', '출생연도', '생년월일') || '').trim();
+  const birthYearMatch = birthRaw.match(/(\d{4})/);
+  const birthYear = birthYearMatch ? birthYearMatch[1] : '';
   const gubun = String(get('구분(기존교인/새가족)', '구분', '새가족') || '').trim();
   const isNewcomer = gubun.includes('새가족') || gubun.toUpperCase() === 'O' || gubun.toUpperCase() === 'Y';
   const needsVisitRaw = String(get('심방필요(O/X)', '심방필요') || '').trim().toUpperCase();
@@ -1574,8 +1542,8 @@ function mapExcelRowToMember(row, idx) {
     myGroup: true,
     group: '',
     org: '',
-    birthDate: normalizeExcelDate(get('생년월일')),
-    birthType,
+    birthDate: birthYear,
+    birthType: '',
     phone: String(get('연락처', '전화번호', '휴대폰') || '').trim(),
     address: String(get('현주소', '주소') || '').trim(),
     salvationDate: normalizeExcelDate(get('구원생년월일', '구원일')),
@@ -1615,8 +1583,7 @@ document.getElementById('btnDownloadExcelTemplate').addEventListener('click', ()
       '직분': '성도',
       '성별': '남',
       '연락처': '010-1234-5678',
-      '생년월일': '1985-05-12',
-      '양력/음력': '양력',
+      '생년': '1985',
       '구원 생년월일': '2010-03-01',
       '구분(기존교인/새가족)': '기존교인',
       '현주소': '서울시 서초구 반포대로 123',
@@ -1642,8 +1609,7 @@ document.getElementById('btnExportCurrentExcel').addEventListener('click', () =>
     '직분': m.role,
     '성별': m.gender,
     '연락처': m.phone || '',
-    '생년월일': m.birthDate || '',
-    '양력/음력': m.birthType || '양력',
+    '생년': m.birthDate ? String(m.birthDate).slice(0, 4) : '',
     '구원 생년월일': m.salvationDate || '',
     '구분(기존교인/새가족)': m.isNewcomer ? '새가족' : '기존교인',
     '현주소': m.address || '',
@@ -1681,14 +1647,14 @@ document.getElementById('excelFileInput').addEventListener('change', async (e) =
     document.getElementById('excelPreviewCount').textContent = `총 ${pendingExcelMembers.length}명 인식됨`;
     const tableEl = document.getElementById('excelPreviewTable');
     tableEl.innerHTML = `
-      <thead><tr><th>이름</th><th>직분</th><th>연락처</th><th>생년월일</th><th>구원 생년월일</th><th>소속 가정</th></tr></thead>
+      <thead><tr><th>이름</th><th>직분</th><th>연락처</th><th>생년</th><th>구원 생년월일</th><th>소속 가정</th></tr></thead>
       <tbody>
         ${pendingExcelMembers.slice(0, 30).map(m => `
           <tr>
             <td>${escapeHtml(m.name)}</td>
             <td>${escapeHtml(m.role)}</td>
             <td>${escapeHtml(m.phone || '-')}</td>
-            <td>${escapeHtml(m.birthDate || '-')}</td>
+            <td>${escapeHtml(m.birthDate ? m.birthDate + '년' : '-')}</td>
             <td>${escapeHtml(m.salvationDate || '-')}</td>
             <td>${escapeHtml(m.householdName)}</td>
           </tr>
