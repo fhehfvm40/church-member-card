@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=21" />
+  <link rel="stylesheet" href="styles.css?v=22" />
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body>
@@ -489,6 +489,13 @@
           <div id="calDayEvents" class="cal-day-events"></div>
         </div>
       </div>
+      <div class="cal-month-summary">
+        <div class="cal-summary-header">
+          <h4 id="calMonthSummaryTitle">📋 월별 전체 심방 내역</h4>
+          <span id="calMonthSummaryCount" class="chip-count">0건</span>
+        </div>
+        <div id="calMonthSummaryList" class="cal-month-summary-list"></div>
+      </div>
     </div>
   </div>
 
@@ -602,7 +609,7 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=21"></script>
-  <script src="app.js?v=21"></script>
+  <script src="data.js?v=22"></script>
+  <script src="app.js?v=22"></script>
 </body>
 </html>
