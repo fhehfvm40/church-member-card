@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=15" />
+  <link rel="stylesheet" href="styles.css?v=16" />
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body>
@@ -55,7 +55,7 @@
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <input type="search" id="searchInput" placeholder="이름, 직분, 봉사, 직업 검색..." />
+            <input type="search" id="searchInput" placeholder="이름, 소속, 봉사, 직업 검색..." />
           </div>
 
           <div class="filter-only-visit">
@@ -258,12 +258,12 @@
           <label>이름 *
             <input type="text" name="name" required placeholder="홍길동" />
           </label>
-          <label>직분
+          <label>소속
             <select name="role">
-              <option value="성도">성도</option>
-              <option value="집사">집사</option>
-              <option value="청년">청년</option>
-              <option value="학생">학생</option>
+              <option value="봉사회">봉사회</option>
+              <option value="어머니회">어머니회</option>
+              <option value="은장회">은장회</option>
+              <option value="청년회">청년회</option>
             </select>
           </label>
         </div>
@@ -515,7 +515,7 @@
             <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" />
           </label>
           <p class="section-desc" style="margin-top:6px;">
-            지원 항목: 이름, 직분, 성별, 연락처, 생년, 구원 생년월일, 구분(기존성도/새성도), 현주소, 직업/학교, 소속 가정, 봉사 부서, 고정 기도제목, 심방 필요(O/X)
+            지원 항목: 이름, 소속, 성별, 연락처, 생년, 구원 생년월일, 구분(기존성도/새성도), 현주소, 직업/학교, 소속 가정, 봉사 부서, 고정 기도제목, 심방 필요(O/X)
           </p>
         </div>
 
@@ -543,7 +543,7 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=15"></script>
-  <script src="app.js?v=15"></script>
+  <script src="data.js?v=16"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>
