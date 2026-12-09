@@ -41,6 +41,7 @@ const _now = new Date();
 let calYear = _now.getFullYear();
 let calMonth = _now.getMonth();
 let calSelectedDate = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}-${String(_now.getDate()).padStart(2, '0')}`;
+let editingScheduleId = null;
 let selectedId = members[0]?.id || null;
 let onlyNeedsVisit = false;
 let memberTypeFilter = 'all'; // 'all' | 'existing' | 'new'
@@ -1556,7 +1557,11 @@ function renderCalendarDayEvents() {
           <span class="visit-type-badge">${ev.kind === 'planned' ? '예정' : '완료'} · ${escapeHtml(ev.type)}</span>
           <span class="cal-event-title" data-cal-member="${escapeHtml(ev.memberId || '')}">${escapeHtml(ev.memberName)}</span>
         </div>
-        ${ev.kind === 'planned' ? `<button type="button" class="btn-inline-del" data-del-schedule="${ev.id}">삭제</button>` : ''}
+        ${ev.kind === 'planned' ? `
+          <div style="display:flex;gap:4px;">
+            <button type="button" class="btn-inline-edit" data-edit-schedule="${ev.id}">수정</button>
+            <button type="button" class="btn-inline-del" data-del-schedule="${ev.id}">삭제</button>
+          </div>` : ''}
       </div>
       <div class="cal-event-meta">${ev.time ? `⏰ ${escapeHtml(ev.time)} · ` : ''}담당: ${escapeHtml(ev.author)}</div>
       ${ev.note ? `<div style="font-size:0.84rem;margin-top:4px;">${escapeHtml(ev.note)}</div>` : ''}
@@ -1564,7 +1569,21 @@ function renderCalendarDayEvents() {
   `).join('');
 }
 
+function openScheduleFormForEdit(scheduleId) {
+  const s = schedules.find(x => x.id === scheduleId);
+  if (!s) return;
+  editingScheduleId = s.id;
+  document.getElementById('calDateInput').value = s.date || calSelectedDate;
+  document.getElementById('calTime').value = s.time || '14:00';
+  document.getElementById('calType').value = s.type || '가정심방';
+  document.getElementById('calMemberSelect').value = s.memberId || '';
+  document.getElementById('calAuthor').value = s.author || '';
+  document.getElementById('calNote').value = s.note || '';
+  document.getElementById('calScheduleForm').classList.remove('hidden');
+}
+
 document.getElementById('btnOpenCalendar').addEventListener('click', () => {
+  editingScheduleId = null;
   const sel = document.getElementById('calMemberSelect');
   sel.innerHTML = members.map(m =>
     `<option value="${m.id}">${escapeHtml(m.name)} (${escapeHtml(m.role)})</option>`
@@ -1602,10 +1621,15 @@ document.getElementById('calGrid').addEventListener('click', (e) => {
 });
 
 document.getElementById('btnToggleCalForm').addEventListener('click', () => {
+  editingScheduleId = null;
+  document.getElementById('calDateInput').value = calSelectedDate;
+  document.getElementById('calTime').value = '14:00';
+  document.getElementById('calNote').value = '';
   document.getElementById('calScheduleForm').classList.toggle('hidden');
 });
 
 document.getElementById('btnCancelCalForm').addEventListener('click', () => {
+  editingScheduleId = null;
   document.getElementById('calScheduleForm').classList.add('hidden');
 });
 
@@ -1615,26 +1639,55 @@ document.getElementById('calScheduleForm').addEventListener('submit', (e) => {
   const target = members.find(m => m.id === memberId);
   if (!target) return;
 
-  schedules.push({
-    id: 's_' + Date.now(),
-    date: calSelectedDate,
-    time: document.getElementById('calTime').value,
-    type: document.getElementById('calType').value,
-    memberId: target.id,
-    memberName: target.name,
-    author: document.getElementById('calAuthor').value.trim() || '담당자',
-    note: document.getElementById('calNote').value.trim()
-  });
+  const dateVal = document.getElementById('calDateInput').value || calSelectedDate;
+  const timeVal = document.getElementById('calTime').value;
+  const typeVal = document.getElementById('calType').value;
+  const authorVal = document.getElementById('calAuthor').value.trim() || '담당자';
+  const noteVal = document.getElementById('calNote').value.trim();
+
+  if (editingScheduleId) {
+    const existing = schedules.find(s => s.id === editingScheduleId);
+    if (existing) {
+      existing.date = dateVal;
+      existing.time = timeVal;
+      existing.type = typeVal;
+      existing.memberId = target.id;
+      existing.memberName = target.name;
+      existing.author = authorVal;
+      existing.note = noteVal;
+    }
+    editingScheduleId = null;
+    calSelectedDate = dateVal;
+    showToast(`${dateVal} ${target.name} 성도님 심방 일정이 수정되었습니다.`);
+  } else {
+    schedules.push({
+      id: 's_' + Date.now(),
+      date: dateVal,
+      time: timeVal,
+      type: typeVal,
+      memberId: target.id,
+      memberName: target.name,
+      author: authorVal,
+      note: noteVal
+    });
+    calSelectedDate = dateVal;
+    showToast(`${dateVal} ${target.name} 성도님 심방 일정이 공유되었습니다.`);
+  }
+
   saveMembers();
   e.target.reset();
   document.getElementById('calTime').value = '14:00';
   document.getElementById('calAuthor').value = '이목자 순장';
   document.getElementById('calScheduleForm').classList.add('hidden');
   renderCalendar();
-  showToast(`${calSelectedDate} ${target.name} 성도님 심방 일정이 공유되었습니다.`);
 });
 
 document.getElementById('calDayEvents').addEventListener('click', (e) => {
+  const editBtn = e.target.closest('button[data-edit-schedule]');
+  if (editBtn) {
+    openScheduleFormForEdit(editBtn.dataset.editSchedule);
+    return;
+  }
   const delBtn = e.target.closest('button[data-del-schedule]');
   if (delBtn) {
     schedules = schedules.filter(s => s.id !== delBtn.dataset.delSchedule);
