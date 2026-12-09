@@ -33,6 +33,7 @@ let schedules = loadSchedules();
 let journals = loadJournals();
 let selectedJournalId = null;
 let editingJournalId = null;
+let pdfPreviewMode = 'member'; // 'member' | 'journal'
 let syncVersion = 0;
 
 // Calendar State
@@ -1136,6 +1137,7 @@ document.getElementById('visitTimeline').addEventListener('change', (e) => {
 
 // PDF Preview Modal
 function openPdfPreviewModal() {
+  pdfPreviewMode = 'member';
   const m = members.find(x => x.id === selectedId) || members[0];
   const paper = document.getElementById('pdfPreviewPaper');
   if (!m) {
@@ -1163,18 +1165,27 @@ document.getElementById('modalPhotoZoom').addEventListener('click', (e) => {
 });
 
 document.getElementById('btnDownloadSummaryPdf').addEventListener('click', async () => {
-  const m = members.find(x => x.id === selectedId) || members[0];
-  if (!m) return;
-  const filename = `${appTitle}_${m.name}_신상카드.pdf`;
+  let filename = '';
+  let html = '';
+
+  if (pdfPreviewMode === 'journal') {
+    const j = journals.find(x => x.id === selectedJournalId);
+    if (!j) return;
+    filename = `${appTitle}_${j.title}_교제장.pdf`;
+    html = buildJournalPdfHtml(j);
+  } else {
+    const m = members.find(x => x.id === selectedId) || members[0];
+    if (!m) return;
+    filename = `${appTitle}_${m.name}_신상카드.pdf`;
+    html = buildMemberPdfHtml(m);
+  }
+
   showToast(`${filename} 생성 중...`);
   try {
     const res = await fetch('/api/export-pdf', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        filename,
-        html: buildMemberPdfHtml(m)
-      })
+      body: JSON.stringify({ filename, html })
     });
     const data = await res.json();
     if (!data.ok) throw new Error(data.error || 'PDF 생성 실패');
@@ -1831,6 +1842,38 @@ function renderJournalList() {
   `).join('');
 }
 
+function buildJournalSheetHtml(j) {
+  const formattedDate = (j.date || '').replace(/-/g, '.');
+  const timeText = j.createdAtText || formatKoreanTimestamp(j.createdAt);
+  return `
+    <h2 class="journal-sheet-heading">교제장</h2>
+    <p class="journal-sheet-time">${escapeHtml(timeText)}</p>
+    <table class="journal-table">
+      <tr><th>날짜</th><td>${escapeHtml(formattedDate)}</td></tr>
+      <tr><th>모임명</th><td>${escapeHtml(j.title)}</td></tr>
+      <tr><th>간증</th><td>${escapeHtml(j.content || '')}</td></tr>
+      <tr><th>기도부탁</th><td>${escapeHtml(j.prayerRequest || '')}</td></tr>
+      <tr><th>생각</th><td>${escapeHtml(j.thought || '')}</td></tr>
+    </table>
+  `;
+}
+
+function buildJournalPdfHtml(j) {
+  return `<!DOCTYPE html>
+<html lang="ko"><head><meta charset="UTF-8"/>
+<style>
+  @page { size: A4; margin: 15mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Malgun Gothic', sans-serif; color: #1c2434; font-size: 10pt; line-height: 1.55; }
+  .journal-sheet-heading { font-size: 17pt; font-weight: 800; margin: 0 0 8px; padding-bottom: 8px; border-bottom: 2.5px solid #1c2434; display: inline-block; min-width: 180px; }
+  .journal-sheet-time { font-size: 9pt; color: #647087; margin: 0 0 14px; }
+  .journal-table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+  .journal-table th, .journal-table td { border: 1px solid #647087; padding: 10px 12px; text-align: left; vertical-align: top; }
+  .journal-table th { width: 88px; font-weight: 700; background: #fff; }
+  .journal-table td { white-space: pre-wrap; word-break: break-word; line-height: 1.6; }
+</style></head><body>${buildJournalSheetHtml(j)}</body></html>`;
+}
+
 function renderJournalDetail(id) {
   const j = journals.find(x => x.id === id);
   if (!j) {
@@ -1839,17 +1882,7 @@ function renderJournalDetail(id) {
     return;
   }
   selectedJournalId = j.id;
-  const formattedDate = (j.date || '').replace(/-/g, '.');
-  document.getElementById('journalSheet').innerHTML = `
-    <h2 class="journal-sheet-heading">교제 내용</h2>
-    <p class="journal-sheet-time">${escapeHtml(j.createdAtText || formatKoreanTimestamp(j.createdAt))}</p>
-    <table class="journal-table">
-      <tr><th>날짜</th><td>${escapeHtml(formattedDate)}</td></tr>
-      <tr><th>모임명</th><td>${escapeHtml(j.title)}</td></tr>
-      <tr><th>내용</th><td>${escapeHtml(j.content || '')}</td></tr>
-      <tr><th>생각</th><td>${escapeHtml(j.thought || '')}</td></tr>
-    </table>
-  `;
+  document.getElementById('journalSheet').innerHTML = buildJournalSheetHtml(j);
   showJournalSection('detail');
 }
 
@@ -1864,6 +1897,7 @@ document.getElementById('btnNewJournal').addEventListener('click', () => {
   document.getElementById('journalDateInput').value = new Date().toISOString().slice(0, 10);
   document.getElementById('journalTitleInput').value = '';
   document.getElementById('journalContentInput').value = '';
+  document.getElementById('journalPrayerInput').value = '';
   document.getElementById('journalThoughtInput').value = '';
   showJournalSection('form');
 });
@@ -1887,6 +1921,14 @@ document.getElementById('journalListView').addEventListener('click', (e) => {
   renderJournalDetail(item.dataset.journalId);
 });
 
+document.getElementById('btnJournalPdf').addEventListener('click', () => {
+  const j = journals.find(x => x.id === selectedJournalId);
+  if (!j) return;
+  pdfPreviewMode = 'journal';
+  document.getElementById('pdfPreviewPaper').innerHTML = buildJournalSheetHtml(j);
+  document.getElementById('modalPdfPreview').classList.remove('hidden');
+});
+
 document.getElementById('btnEditJournal').addEventListener('click', () => {
   const j = journals.find(x => x.id === selectedJournalId);
   if (!j) return;
@@ -1894,6 +1936,7 @@ document.getElementById('btnEditJournal').addEventListener('click', () => {
   document.getElementById('journalDateInput').value = j.date || '';
   document.getElementById('journalTitleInput').value = j.title || '';
   document.getElementById('journalContentInput').value = j.content || '';
+  document.getElementById('journalPrayerInput').value = j.prayerRequest || '';
   document.getElementById('journalThoughtInput').value = j.thought || '';
   showJournalSection('form');
 });
@@ -1913,6 +1956,7 @@ document.getElementById('journalForm').addEventListener('submit', (e) => {
   const date = document.getElementById('journalDateInput').value;
   const title = document.getElementById('journalTitleInput').value.trim();
   const content = document.getElementById('journalContentInput').value;
+  const prayerRequest = document.getElementById('journalPrayerInput').value;
   const thought = document.getElementById('journalThoughtInput').value;
 
   if (editingJournalId) {
@@ -1921,6 +1965,7 @@ document.getElementById('journalForm').addEventListener('submit', (e) => {
       j.date = date;
       j.title = title;
       j.content = content;
+      j.prayerRequest = prayerRequest;
       j.thought = thought;
       selectedJournalId = j.id;
     }
@@ -1931,6 +1976,7 @@ document.getElementById('journalForm').addEventListener('submit', (e) => {
       date,
       title,
       content,
+      prayerRequest,
       thought,
       createdAt: nowIso,
       createdAtText: formatKoreanTimestamp(nowIso)
