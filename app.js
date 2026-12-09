@@ -1509,6 +1509,216 @@ document.getElementById('calDayEvents').addEventListener('click', (e) => {
   }
 });
 
+// Excel Import / Export
+let pendingExcelMembers = [];
+
+function normalizeExcelDate(val) {
+  if (val === undefined || val === null || val === '') return '';
+  if (val instanceof Date && !Number.isNaN(val.getTime())) {
+    const y = val.getFullYear();
+    const m = String(val.getMonth() + 1).padStart(2, '0');
+    const d = String(val.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  if (typeof val === 'number' && typeof XLSX !== 'undefined' && XLSX.SSF) {
+    const parsed = XLSX.SSF.parse_date_code(val);
+    if (parsed && parsed.y && parsed.m && parsed.d) {
+      return `${parsed.y}-${String(parsed.m).padStart(2, '0')}-${String(parsed.d).padStart(2, '0')}`;
+    }
+  }
+  const s = String(val).trim();
+  if (/^\d{8}$/.test(s)) {
+    return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+  }
+  const m = s.match(/^(\d{4})[.\-\/년\s]+(\d{1,2})[.\-\/월\s]+(\d{1,2})/);
+  if (m) {
+    return `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
+  }
+  return '';
+}
+
+function mapExcelRowToMember(row, idx) {
+  const get = (...keys) => {
+    for (const k of keys) {
+      const found = Object.keys(row).find(rk => rk.replace(/\s+/g, '') === k.replace(/\s+/g, ''));
+      if (found && row[found] !== undefined && row[found] !== null && String(row[found]).trim() !== '') {
+        return row[found];
+      }
+    }
+    return '';
+  };
+
+  const name = String(get('이름', '성명')).trim();
+  if (!name) return null;
+
+  const role = String(get('직분') || '성도').trim();
+  const genderRaw = String(get('성별') || '여').trim();
+  const gender = genderRaw.includes('남') ? '남' : '여';
+  const birthTypeRaw = String(get('양력/음력', '음양력', '음력여부') || '양력').trim();
+  const birthType = birthTypeRaw.includes('음') ? '음력' : '양력';
+  const gubun = String(get('구분(기존교인/새가족)', '구분', '새가족') || '').trim();
+  const isNewcomer = gubun.includes('새가족') || gubun.toUpperCase() === 'O' || gubun.toUpperCase() === 'Y';
+  const needsVisitRaw = String(get('심방필요(O/X)', '심방필요') || '').trim().toUpperCase();
+  const needsVisit = needsVisitRaw === 'O' || needsVisitRaw === 'Y' || needsVisitRaw === 'TRUE' || needsVisitRaw === '필요';
+  const ministriesRaw = String(get('봉사부서', '봉사') || '').trim();
+  const ministries = ministriesRaw ? ministriesRaw.split(/[,/]/).map(s => s.trim()).filter(Boolean) : [];
+  const householdName = String(get('소속가정', '가정') || '').trim() || `${name} 가정`;
+
+  return {
+    id: `m_xl_${Date.now()}_${idx}`,
+    name,
+    role,
+    gender,
+    avatar: '',
+    isNewcomer,
+    myGroup: true,
+    group: '',
+    org: '',
+    birthDate: normalizeExcelDate(get('생년월일')),
+    birthType,
+    phone: String(get('연락처', '전화번호', '휴대폰') || '').trim(),
+    address: String(get('현주소', '주소') || '').trim(),
+    salvationDate: normalizeExcelDate(get('구원생년월일', '구원일')),
+    job: String(get('직업/학교', '직업', '학교') || '').trim(),
+    anniversary: '',
+    emergencyContact: '',
+    isHouseholdHead: true,
+    householdName,
+    family: [],
+    registeredDate: new Date().toISOString().slice(0, 10),
+    registerType: isNewcomer ? '새가족' : '기존교인',
+    baptismType: '미세례',
+    baptismDate: '',
+    baptismChurch: '',
+    trainings: [],
+    ministries,
+    gifts: [],
+    needsVisit,
+    pinnedPrayer: String(get('고정기도제목', '기도제목') || '').trim(),
+    visitations: []
+  };
+}
+
+document.getElementById('btnOpenExcelImport').addEventListener('click', () => {
+  pendingExcelMembers = [];
+  document.getElementById('excelFileInput').value = '';
+  document.getElementById('excelPreviewWrap').classList.add('hidden');
+  document.getElementById('btnApplyExcelImport').disabled = true;
+  document.getElementById('modalExcelImport').classList.remove('hidden');
+});
+
+document.getElementById('btnDownloadExcelTemplate').addEventListener('click', () => {
+  if (typeof XLSX === 'undefined') return showToast('엑셀 라이브러리를 불러오는 중입니다. 잠시 후 다시 시도해 주세요.');
+  const sampleRows = [
+    {
+      '이름': '홍길동',
+      '직분': '성도',
+      '성별': '남',
+      '연락처': '010-1234-5678',
+      '생년월일': '1985-05-12',
+      '양력/음력': '양력',
+      '구원 생년월일': '2010-03-01',
+      '구분(기존교인/새가족)': '기존교인',
+      '현주소': '서울시 서초구 반포대로 123',
+      '직업/학교': '회사원',
+      '소속 가정': '홍길동 가정',
+      '봉사 부서': '찬양대, 안내위원',
+      '고정 기도제목': '가정의 평안과 건강을 위해',
+      '심방 필요(O/X)': 'X'
+    }
+  ];
+  const ws = XLSX.utils.json_to_sheet(sampleRows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '성도명단');
+  XLSX.writeFile(wb, '성도등록_엑셀양식.xlsx');
+  showToast('엑셀 양식이 다운로드되었습니다.');
+});
+
+document.getElementById('btnExportCurrentExcel').addEventListener('click', () => {
+  if (typeof XLSX === 'undefined') return showToast('엑셀 라이브러리를 불러오는 중입니다.');
+  if (members.length === 0) return showToast('내보낼 성도 정보가 없습니다.');
+  const rows = members.map(m => ({
+    '이름': m.name,
+    '직분': m.role,
+    '성별': m.gender,
+    '연락처': m.phone || '',
+    '생년월일': m.birthDate || '',
+    '양력/음력': m.birthType || '양력',
+    '구원 생년월일': m.salvationDate || '',
+    '구분(기존교인/새가족)': m.isNewcomer ? '새가족' : '기존교인',
+    '현주소': m.address || '',
+    '직업/학교': m.job || '',
+    '소속 가정': m.householdName || `${m.name} 가정`,
+    '봉사 부서': (m.ministries || []).join(', '),
+    '고정 기도제목': m.pinnedPrayer || '',
+    '심방 필요(O/X)': m.needsVisit ? 'O' : 'X'
+  }));
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '성도명단');
+  XLSX.writeFile(wb, `${appTitle}_성도명단.xlsx`);
+  showToast(`현재 명단(${members.length}명)을 엑셀로 저장했습니다.`);
+});
+
+document.getElementById('excelFileInput').addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  if (typeof XLSX === 'undefined') return showToast('엑셀 라이브러리를 불러오는 중입니다. 인터넷 연결을 확인해 주세요.');
+
+  try {
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: 'array', cellDates: true });
+    const firstSheet = wb.Sheets[wb.SheetNames[0]];
+    const rawRows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+    pendingExcelMembers = rawRows.map((r, i) => mapExcelRowToMember(r, i)).filter(Boolean);
+
+    if (pendingExcelMembers.length === 0) {
+      document.getElementById('excelPreviewWrap').classList.add('hidden');
+      document.getElementById('btnApplyExcelImport').disabled = true;
+      return showToast('인식된 성도 정보가 없습니다. "이름" 열이 있는지 확인해 주세요.');
+    }
+
+    document.getElementById('excelPreviewCount').textContent = `총 ${pendingExcelMembers.length}명 인식됨`;
+    const tableEl = document.getElementById('excelPreviewTable');
+    tableEl.innerHTML = `
+      <thead><tr><th>이름</th><th>직분</th><th>연락처</th><th>생년월일</th><th>구원 생년월일</th><th>소속 가정</th></tr></thead>
+      <tbody>
+        ${pendingExcelMembers.slice(0, 30).map(m => `
+          <tr>
+            <td>${escapeHtml(m.name)}</td>
+            <td>${escapeHtml(m.role)}</td>
+            <td>${escapeHtml(m.phone || '-')}</td>
+            <td>${escapeHtml(m.birthDate || '-')}</td>
+            <td>${escapeHtml(m.salvationDate || '-')}</td>
+            <td>${escapeHtml(m.householdName)}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    `;
+    document.getElementById('excelPreviewWrap').classList.remove('hidden');
+    document.getElementById('btnApplyExcelImport').disabled = false;
+  } catch (err) {
+    console.error('Excel parse error:', err);
+    showToast('엑셀 파일을 읽는 중 오류가 발생했습니다.');
+  }
+});
+
+document.getElementById('btnApplyExcelImport').addEventListener('click', () => {
+  if (pendingExcelMembers.length === 0) return;
+  const mode = document.getElementById('excelImportMode').value;
+  if (mode === 'replace') {
+    members = [...pendingExcelMembers];
+  } else {
+    members = [...pendingExcelMembers, ...members];
+  }
+  selectedId = members[0]?.id || null;
+  saveMembers();
+  renderMemberList();
+  renderDetail();
+  document.getElementById('modalExcelImport').classList.add('hidden');
+  showToast(`${pendingExcelMembers.length}명의 성도 정보가 바로 적용되었습니다!`);
+});
+
 // Initial Render & Real-time Sync
 renderAppTitle();
 updateCloudUi();
