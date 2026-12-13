@@ -108,6 +108,12 @@ body {
   gap: 8px;
 }
 
+.topbar-mobile-right {
+  display: none;
+  align-items: center;
+  gap: 6px;
+}
+
 /* Buttons */
 .btn {
   border: none;
@@ -1714,27 +1720,40 @@ input:focus, select:focus, textarea:focus {
 /* Responsive Mobile */
 @media (max-width: 860px) {
   .topbar {
-    flex-direction: column;
-    align-items: stretch;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
     padding: 10px 14px;
-    gap: 10px;
+    gap: 8px;
+  }
+
+  .topbar-mobile-right {
+    display: flex;
+  }
+
+  .desktop-only-btn {
+    display: none !important;
   }
 
   .topbar-actions {
-    display: grid;
+    display: none;
+    width: 100%;
     grid-template-columns: repeat(2, 1fr);
     gap: 6px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+  }
+
+  .topbar-actions.mobile-open {
+    display: grid;
   }
 
   .topbar-actions .btn {
     width: 100%;
     min-height: 40px;
-    font-size: 0.8rem;
+    font-size: 0.82rem;
     padding: 7px 8px;
-  }
-
-  .topbar-actions .btn-primary {
-    grid-column: 1 / -1;
   }
 
   input, select, textarea {
