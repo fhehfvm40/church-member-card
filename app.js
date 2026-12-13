@@ -1237,7 +1237,7 @@ document.getElementById('addAvatarInput').addEventListener('change', async (e) =
 
 document.getElementById('btnClearAddAvatar').addEventListener('click', resetAddAvatarPreview);
 
-document.getElementById('btnAddMember').addEventListener('click', () => {
+function openAddMemberModal() {
   resetAddAvatarPreview();
   populateYearSelect(document.getElementById('addBirthYearSelect'), '');
   mountDateSelects(
@@ -1246,6 +1246,26 @@ document.getElementById('btnAddMember').addEventListener('click', () => {
     ''
   );
   document.getElementById('modalAddMember').classList.remove('hidden');
+}
+
+document.getElementById('btnAddMember').addEventListener('click', openAddMemberModal);
+document.getElementById('btnAddMemberMobile').addEventListener('click', openAddMemberModal);
+
+// Mobile Topbar Menu Toggle
+const topbarActionsEl = document.getElementById('topbarActions');
+const btnMobileMenuToggle = document.getElementById('btnMobileMenuToggle');
+btnMobileMenuToggle.addEventListener('click', () => {
+  const isOpen = topbarActionsEl.classList.toggle('mobile-open');
+  btnMobileMenuToggle.setAttribute('aria-expanded', String(isOpen));
+  btnMobileMenuToggle.textContent = isOpen ? '✕ 닫기' : '☰ 메뉴';
+});
+
+topbarActionsEl.addEventListener('click', (e) => {
+  if (e.target.closest('button') && topbarActionsEl.classList.contains('mobile-open')) {
+    topbarActionsEl.classList.remove('mobile-open');
+    btnMobileMenuToggle.setAttribute('aria-expanded', 'false');
+    btnMobileMenuToggle.textContent = '☰ 메뉴';
+  }
 });
 
 document.getElementById('formAddMember').addEventListener('submit', (e) => {
