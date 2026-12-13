@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=24" />
+  <link rel="stylesheet" href="styles.css?v=25" />
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body>
@@ -137,12 +137,13 @@
             </div>
           </div>
 
-          <!-- 4 Tabs Navigation -->
+          <!-- 5 Tabs Navigation -->
           <nav class="card-tabs no-print" role="tablist" aria-label="신상카드 상세 탭">
             <button class="tab-btn active" data-tab="basic" role="tab" aria-selected="true">① 기본·연락처</button>
             <button class="tab-btn" data-tab="family" role="tab" aria-selected="false">② 가족 관계</button>
             <button class="tab-btn" data-tab="faith" role="tab" aria-selected="false">③ 봉사 부서</button>
             <button class="tab-btn" data-tab="visitation" role="tab" aria-selected="false">④ 심방·기도제목</button>
+            <button class="tab-btn" data-tab="status" role="tab" aria-selected="false">⑤ 성도 근황</button>
           </nav>
 
           <!-- Tab Panels -->
@@ -232,6 +233,34 @@
               </form>
 
               <div id="visitTimeline" class="timeline"></div>
+            </div>
+
+            <!-- Tab 5: Member Status Memos (성도 근황) -->
+            <div class="tab-panel" id="tab-status">
+              <div class="section-header no-print">
+                <h3>성도 근황 메모</h3>
+                <button id="btnToggleStatusForm" class="btn btn-primary btn-xs">+ 근황 추가</button>
+              </div>
+
+              <form id="statusForm" class="visit-form hidden no-print">
+                <div class="form-row-2">
+                  <label>날짜
+                    <input type="date" id="statusDate" required />
+                  </label>
+                  <label>작성자
+                    <input type="text" id="statusAuthor" value="담당자" required />
+                  </label>
+                </div>
+                <label>근황 메모 *
+                  <textarea id="statusMemoInput" rows="3" placeholder="최근 건강, 직장, 출결, 가정 소식 등 자유롭게 메모하세요" required></textarea>
+                </label>
+                <div class="inline-actions">
+                  <button type="button" id="btnCancelStatus" class="btn btn-ghost btn-sm">취소</button>
+                  <button type="submit" class="btn btn-primary btn-sm">저장</button>
+                </div>
+              </form>
+
+              <div id="statusList" class="timeline"></div>
             </div>
           </div>
         </div>
@@ -618,7 +647,7 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=24"></script>
-  <script src="app.js?v=24"></script>
+  <script src="data.js?v=25"></script>
+  <script src="app.js?v=25"></script>
 </body>
 </html>
