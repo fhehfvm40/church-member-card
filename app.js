@@ -410,6 +410,7 @@ function renderDetail() {
   renderFamilyTab(m);
   renderFaithTab(m);
   renderVisitationTab(m);
+  renderStatusTab(m);
 }
 
 function renderBasicTab(m) {
@@ -714,6 +715,34 @@ function renderVisitationTab(m) {
           </label>
         </div>
       ` : ''}
+    </div>
+  `).join('');
+}
+
+let editingStatusId = null;
+
+function renderStatusTab(m) {
+  editingStatusId = null;
+  document.getElementById('statusForm').classList.add('hidden');
+  const listEl = document.getElementById('statusList');
+  const memos = [...(m.statusMemos || [])].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+  if (memos.length === 0) {
+    listEl.innerHTML = `<div class="empty-state"><p>등록된 근황 메모가 없습니다. '+ 근황 추가'를 눌러 기록해 보세요.</p></div>`;
+    return;
+  }
+
+  listEl.innerHTML = memos.map(st => `
+    <div class="timeline-item">
+      <div class="timeline-top">
+        <span class="timeline-meta">${escapeHtml(st.date || '')}</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span class="timeline-meta">작성: ${escapeHtml(st.author || '담당자')}</span>
+          <button type="button" class="btn-inline-edit no-print" data-edit-status="${st.id}">수정</button>
+          <button type="button" class="btn-inline-del no-print" data-del-status="${st.id}">삭제</button>
+        </div>
+      </div>
+      <p class="timeline-note" style="white-space:pre-wrap;margin-bottom:0;">${escapeHtml(st.memo)}</p>
     </div>
   `).join('');
 }
@@ -1134,6 +1163,80 @@ document.getElementById('visitTimeline').addEventListener('change', (e) => {
   saveMembers();
   renderVisitationTab(m);
   showToast(v.answered ? '기도 응답으로 체크되었습니다! 🙏' : '응답 체크가 해제되었습니다.');
+});
+
+// Status Memos (⑤ 성도 근황)
+document.getElementById('btnToggleStatusForm').addEventListener('click', () => {
+  editingStatusId = null;
+  document.getElementById('statusDate').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('statusMemoInput').value = '';
+  document.getElementById('statusForm').classList.toggle('hidden');
+});
+
+document.getElementById('btnCancelStatus').addEventListener('click', () => {
+  editingStatusId = null;
+  document.getElementById('statusForm').classList.add('hidden');
+});
+
+document.getElementById('statusForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const m = members.find(x => x.id === selectedId);
+  if (!m) return;
+  m.statusMemos = m.statusMemos || [];
+
+  const dateVal = document.getElementById('statusDate').value;
+  const authorVal = document.getElementById('statusAuthor').value.trim() || '담당자';
+  const memoVal = document.getElementById('statusMemoInput').value.trim();
+  if (!memoVal) return;
+
+  if (editingStatusId) {
+    const existing = m.statusMemos.find(s => s.id === editingStatusId);
+    if (existing) {
+      existing.date = dateVal;
+      existing.author = authorVal;
+      existing.memo = memoVal;
+    }
+    editingStatusId = null;
+    showToast('성도 근황 메모가 수정되었습니다.');
+  } else {
+    m.statusMemos.unshift({
+      id: 'st_' + Date.now(),
+      date: dateVal,
+      author: authorVal,
+      memo: memoVal
+    });
+    showToast('성도 근황 메모가 저장되었습니다.');
+  }
+
+  saveMembers();
+  e.target.reset();
+  document.getElementById('statusAuthor').value = '담당자';
+  renderStatusTab(m);
+});
+
+document.getElementById('statusList').addEventListener('click', (e) => {
+  const m = members.find(x => x.id === selectedId);
+  if (!m) return;
+
+  const editBtn = e.target.closest('button[data-edit-status]');
+  if (editBtn) {
+    const st = (m.statusMemos || []).find(s => s.id === editBtn.dataset.editStatus);
+    if (!st) return;
+    editingStatusId = st.id;
+    document.getElementById('statusDate').value = st.date || '';
+    document.getElementById('statusAuthor').value = st.author || '담당자';
+    document.getElementById('statusMemoInput').value = st.memo || '';
+    document.getElementById('statusForm').classList.remove('hidden');
+    return;
+  }
+
+  const delBtn = e.target.closest('button[data-del-status]');
+  if (delBtn) {
+    m.statusMemos = (m.statusMemos || []).filter(s => s.id !== delBtn.dataset.delStatus);
+    saveMembers();
+    renderStatusTab(m);
+    showToast('근황 메모가 삭제되었습니다.');
+  }
 });
 
 // PDF Preview Modal
