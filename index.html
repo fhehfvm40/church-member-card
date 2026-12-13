@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=23" />
+  <link rel="stylesheet" href="styles.css?v=24" />
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body>
@@ -34,13 +34,17 @@
           </form>
         </div>
       </div>
-      <div class="topbar-actions">
+      <div class="topbar-mobile-right">
+        <button id="btnAddMemberMobile" class="btn btn-primary btn-sm">+ 성도 등록</button>
+        <button type="button" id="btnMobileMenuToggle" class="btn btn-outline btn-sm" aria-expanded="false" aria-controls="topbarActions">☰ 메뉴</button>
+      </div>
+      <div class="topbar-actions" id="topbarActions">
         <button type="button" id="btnOpenJournal" class="btn btn-outline btn-sm">📖 교제장</button>
         <button type="button" id="btnOpenCalendar" class="btn btn-outline btn-sm">📅 심방 달력</button>
         <button type="button" id="btnCloudSync" class="btn btn-outline btn-sm" title="클라우드 실시간 동기화 설정">☁️ 실시간 동기화</button>
         <button type="button" id="btnOpenSummaryPreview" class="btn btn-outline btn-sm">📄 PDF 미리보기</button>
         <button type="button" id="btnOpenExcelImport" class="btn btn-outline btn-sm">📊 엑셀 등록</button>
-        <button id="btnAddMember" class="btn btn-primary btn-sm">
+        <button id="btnAddMember" class="btn btn-primary btn-sm desktop-only-btn">
           <span>+ 성도 등록</span>
         </button>
       </div>
@@ -614,7 +618,7 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=23"></script>
-  <script src="app.js?v=23"></script>
+  <script src="data.js?v=24"></script>
+  <script src="app.js?v=24"></script>
 </body>
 </html>
