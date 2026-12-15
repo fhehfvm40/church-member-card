@@ -93,15 +93,68 @@ function loadJournals() {
   return [];
 }
 
-function saveMembers() {
+// IndexedDB Unlimited Local Cache (avoids 5MB localStorage QuotaExceededError)
+const IDB_NAME = 'grace_church_db';
+const IDB_STORE = 'kv';
+
+function openIdb() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) return reject(new Error('IndexedDB not supported'));
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(IDB_STORE)) {
+        db.createObjectStore(IDB_STORE);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbGet(key) {
+  try {
+    const db = await openIdb();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const req = tx.objectStore(IDB_STORE).get(key);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    return undefined;
+  }
+}
+
+async function idbSet(key, val) {
+  try {
+    const db = await openIdb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(val, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch (e) {
+    console.warn('IndexedDB save warning:', e);
+  }
+}
+
+function saveLocalAll() {
+  idbSet('members', members);
+  idbSet('schedules', schedules);
+  idbSet('journals', journals);
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
     localStorage.setItem(SCHEDULES_STORAGE_KEY, JSON.stringify(schedules));
     localStorage.setItem(JOURNALS_STORAGE_KEY, JSON.stringify(journals));
   } catch (e) {
-    console.warn('localStorage save error:', e);
-    showToast('저장 공간이 부족하여 일부 이미지가 저장되지 않을 수 있습니다.');
+    // Ignore 5MB localStorage limit since IndexedDB handles unlimited local storage
   }
+}
+
+function saveMembers() {
+  saveLocalAll();
   pushSharedState();
 }
 
@@ -115,7 +168,8 @@ function applyIncomingState(data) {
   }
   if (Array.isArray(data.members)) {
     members = data.members;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
+    idbSet('members', members);
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(members)); } catch {}
     if (!members.some(x => x.id === selectedId)) {
       selectedId = members[0]?.id || null;
     }
@@ -130,13 +184,15 @@ function applyIncomingState(data) {
     const journalPack = data.schedules.find(x => x && x.id === '__journals__');
     if (journalPack && Array.isArray(journalPack.items)) {
       journals = journalPack.items;
-      localStorage.setItem(JOURNALS_STORAGE_KEY, JSON.stringify(journals));
+      idbSet('journals', journals);
+      try { localStorage.setItem(JOURNALS_STORAGE_KEY, JSON.stringify(journals)); } catch {}
       if (!document.getElementById('modalJournal').classList.contains('hidden')) {
         renderJournalList();
       }
     }
     schedules = data.schedules.filter(x => x && x.id !== '__journals__');
-    localStorage.setItem(SCHEDULES_STORAGE_KEY, JSON.stringify(schedules));
+    idbSet('schedules', schedules);
+    try { localStorage.setItem(SCHEDULES_STORAGE_KEY, JSON.stringify(schedules)); } catch {}
     if (!document.getElementById('modalCalendar').classList.contains('hidden')) {
       renderCalendar();
     }
@@ -950,7 +1006,7 @@ document.getElementById('btnPrint').addEventListener('click', handlePrint);
 document.getElementById('btnPrintMobile').addEventListener('click', openPdfPreviewModal);
 
 // Avatar Upload (with automatic canvas compression for mobile photos)
-function compressAvatarImage(file, maxSize = 320) {
+function compressAvatarImage(file, maxSize = 240) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = reject;
@@ -966,7 +1022,7 @@ function compressAvatarImage(file, maxSize = 320) {
         canvas.height = h;
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/jpeg', 0.8));
+        resolve(canvas.toDataURL('image/jpeg', 0.72));
       };
       img.src = reader.result;
     };
@@ -2232,10 +2288,23 @@ document.getElementById('journalForm').addEventListener('submit', (e) => {
   showToast('교제장이 저장되었습니다.');
 });
 
-// Initial Render & Real-time Sync
-renderAppTitle();
-updateCloudUi();
-renderMemberList();
-renderDetail();
-pullSharedState(true);
-setInterval(() => pullSharedState(false), 2000);
+// Initial Render & Real-time Sync (with IndexedDB hydration)
+(async function initApp() {
+  renderAppTitle();
+  updateCloudUi();
+
+  const [idbMembers, idbSchedules, idbJournals] = await Promise.all([
+    idbGet('members'),
+    idbGet('schedules'),
+    idbGet('journals')
+  ]);
+  if (Array.isArray(idbMembers)) members = idbMembers;
+  if (Array.isArray(idbSchedules)) schedules = idbSchedules.filter(x => x && x.id !== '__journals__');
+  if (Array.isArray(idbJournals)) journals = idbJournals;
+  if (!members.some(x => x.id === selectedId)) selectedId = members[0]?.id || null;
+
+  renderMemberList();
+  renderDetail();
+  await pullSharedState(true);
+  setInterval(() => pullSharedState(false), 2000);
+})();
