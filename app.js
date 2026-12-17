@@ -4,7 +4,7 @@ const JOURNALS_STORAGE_KEY = 'grace_church_journals_v1';
 const TITLE_STORAGE_KEY = 'grace_church_title_v1';
 const CLOUD_SB_URL_KEY = 'grace_church_sb_url_v1';
 const CLOUD_SB_KEY_KEY = 'grace_church_sb_key_v1';
-const DEFAULT_APP_TITLE = '은혜교회 신상카드';
+const DEFAULT_APP_TITLE = '11구역 신상카드';
 const DEFAULT_SB_URL = 'https://tntzgzknloafovcyzemx.supabase.co';
 const DEFAULT_SB_KEY = 'sb_publishable_ITa1-RjKqRgJZLBIpENaXg_vBnqhfqJ';
 
