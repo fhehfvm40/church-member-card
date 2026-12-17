@@ -1,6 +1,6 @@
 {
-  "name": "은혜교회 교적 · 신상카드",
-  "short_name": "교인신상카드",
+  "name": "11구역 신상카드",
+  "short_name": "11구역",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
