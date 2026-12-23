@@ -216,12 +216,19 @@
                       <option value="전화심방">전화심방</option>
                       <option value="커피·만남">커피·만남</option>
                       <option value="병원심방">병원심방</option>
+                      <option value="__custom__">직접 입력</option>
                     </select>
+                    <input type="text" id="visitTypeCustom" class="hidden" placeholder="심방 구분 직접 입력" style="margin-top:6px;" />
                   </label>
                 </div>
-                <label>심방자 (기록자)
-                  <input type="text" id="visitAuthor" value="이목자 순장" required />
-                </label>
+                <div class="form-row-2">
+                  <label>심방자 (기록자)
+                    <input type="text" id="visitAuthor" value="이목자 순장" required />
+                  </label>
+                  <label>장소
+                    <input type="text" id="visitLocation" placeholder="예: 성도 댁, 카페, 교회 등" />
+                  </label>
+                </div>
                 <label>심방 내용 및 메모
                   <textarea id="visitNote" rows="2" placeholder="나눈 이야기, 근황, 특이사항을 기록하세요" required></textarea>
                 </label>
@@ -517,18 +524,22 @@
                   <option value="전화심방">전화심방</option>
                   <option value="커피·만남">커피·만남</option>
                   <option value="병원심방">병원심방</option>
+                  <option value="__custom__">직접 입력</option>
                 </select>
+                <input type="text" id="calTypeCustom" class="hidden" placeholder="심방 구분 직접 입력" style="margin-top:6px;" />
               </label>
               <label>대상 성도 *
                 <select id="calMemberSelect" required></select>
               </label>
             </div>
-            <label>담당자 (심방자)
-              <input type="text" id="calAuthor" value="이목자 순장" required />
-            </label>
-            <label>메모
-              <input type="text" id="calNote" placeholder="심방 장소 또는 참고 내용" />
-            </label>
+            <div class="form-row-2">
+              <label>담당자 (심방자)
+                <input type="text" id="calAuthor" value="이목자 순장" required />
+              </label>
+              <label>장소
+                <input type="text" id="calLocation" placeholder="예: 성도 댁, 카페, 교회 등" />
+              </label>
+            </div>
             <div class="inline-actions">
               <button type="button" id="btnCancelCalForm" class="btn btn-ghost btn-xs">취소</button>
               <button type="submit" class="btn btn-primary btn-xs">일정 저장</button>
