@@ -1024,6 +1024,8 @@ input:focus, select:focus, textarea:focus {
 .timeline-note {
   margin: 0 0 8px;
   font-size: 0.91rem;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .timeline-prayer {
