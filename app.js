@@ -743,6 +743,51 @@ function openFaithEdit(m) {
   };
 }
 
+function syncTypeSelect(selectEl, customEl, value) {
+  const val = value || '가정심방';
+  const hasOption = Array.from(selectEl.options).some(opt => opt.value === val && opt.value !== '__custom__');
+  if (hasOption) {
+    selectEl.value = val;
+    customEl.value = '';
+    customEl.classList.add('hidden');
+  } else {
+    selectEl.value = '__custom__';
+    customEl.value = val;
+    customEl.classList.remove('hidden');
+  }
+}
+
+function readTypeSelect(selectEl, customEl) {
+  if (selectEl.value === '__custom__') {
+    return customEl.value.trim() || '기타 심방';
+  }
+  return selectEl.value;
+}
+
+document.getElementById('visitType').addEventListener('change', () => {
+  const sel = document.getElementById('visitType');
+  const custom = document.getElementById('visitTypeCustom');
+  if (sel.value === '__custom__') {
+    custom.classList.remove('hidden');
+    custom.focus();
+  } else {
+    custom.value = '';
+    custom.classList.add('hidden');
+  }
+});
+
+document.getElementById('calType').addEventListener('change', () => {
+  const sel = document.getElementById('calType');
+  const custom = document.getElementById('calTypeCustom');
+  if (sel.value === '__custom__') {
+    custom.classList.remove('hidden');
+    custom.focus();
+  } else {
+    custom.value = '';
+    custom.classList.add('hidden');
+  }
+});
+
 let editingVisitId = null;
 let pendingVisitPhoto = '';
 let visitPhotoPromise = null;
@@ -783,6 +828,7 @@ function renderVisitationTab(m) {
         <div>
           <span class="visit-type-badge">${escapeHtml(v.type)}</span>
           <span class="timeline-meta">${escapeHtml(v.date)}</span>
+          ${v.location ? `<span class="timeline-meta">📍 ${escapeHtml(v.location)}</span>` : ''}
         </div>
         <div style="display:flex;align-items:center;gap:6px;">
           <span class="timeline-meta">기록: ${escapeHtml(v.author)}</span>
@@ -1228,8 +1274,9 @@ document.getElementById('btnToggleVisitForm').addEventListener('click', () => {
   visitPhotoPromise = null;
   const form = document.getElementById('visitForm');
   document.getElementById('visitDate').value = new Date().toISOString().slice(0, 10);
-  document.getElementById('visitType').value = '가정심방';
+  syncTypeSelect(document.getElementById('visitType'), document.getElementById('visitTypeCustom'), '가정심방');
   document.getElementById('visitAuthor').value = '이목자 순장';
+  document.getElementById('visitLocation').value = '';
   document.getElementById('visitNote').value = '';
   document.getElementById('visitPrayer').value = '';
   document.getElementById('visitPhotoInput').value = '';
@@ -1251,8 +1298,9 @@ document.getElementById('visitForm').addEventListener('submit', async (e) => {
 
   m.visitations = m.visitations || [];
   const dateVal = document.getElementById('visitDate').value;
-  const typeVal = document.getElementById('visitType').value;
+  const typeVal = readTypeSelect(document.getElementById('visitType'), document.getElementById('visitTypeCustom'));
   const authorVal = document.getElementById('visitAuthor').value.trim() || '이목자 순장';
+  const locationVal = document.getElementById('visitLocation').value.trim();
   const noteVal = document.getElementById('visitNote').value.trim();
   const prayerVal = document.getElementById('visitPrayer').value.trim();
   const photoVal = pendingVisitPhoto || '';
@@ -1263,6 +1311,7 @@ document.getElementById('visitForm').addEventListener('submit', async (e) => {
       existing.date = dateVal;
       existing.type = typeVal;
       existing.author = authorVal;
+      existing.location = locationVal;
       existing.note = noteVal;
       existing.prayer = prayerVal;
       existing.photo = photoVal;
@@ -1275,6 +1324,7 @@ document.getElementById('visitForm').addEventListener('submit', async (e) => {
       date: dateVal,
       type: typeVal,
       author: authorVal,
+      location: locationVal,
       note: noteVal,
       prayer: prayerVal,
       photo: photoVal,
@@ -1287,6 +1337,7 @@ document.getElementById('visitForm').addEventListener('submit', async (e) => {
   saveMembers();
   e.target.reset();
   document.getElementById('visitAuthor').value = '이목자 순장';
+  syncTypeSelect(document.getElementById('visitType'), document.getElementById('visitTypeCustom'), '가정심방');
   updateVisitPhotoPreview('');
   renderMemberList();
   renderVisitationTab(m);
@@ -1310,8 +1361,9 @@ document.getElementById('visitTimeline').addEventListener('click', (e) => {
     if (!v) return;
     editingVisitId = v.id;
     document.getElementById('visitDate').value = v.date || '';
-    document.getElementById('visitType').value = v.type || '가정심방';
+    syncTypeSelect(document.getElementById('visitType'), document.getElementById('visitTypeCustom'), v.type || '가정심방');
     document.getElementById('visitAuthor').value = v.author || '이목자 순장';
+    document.getElementById('visitLocation').value = v.location || '';
     document.getElementById('visitNote').value = v.note || '';
     document.getElementById('visitPrayer').value = v.prayer || '';
     document.getElementById('visitPhotoInput').value = '';
@@ -1780,6 +1832,7 @@ function renderCalendarMonthSummary() {
           memberId: m.id,
           memberName: m.name,
           author: v.author,
+          location: v.location || '',
           note: v.note,
           prayer: v.prayer || '',
           photo: v.photo || ''
@@ -1804,6 +1857,7 @@ function renderCalendarMonthSummary() {
           <span class="cal-summary-date">${escapeHtml(ev.date.slice(5).replace('-', '.'))}</span>
           <span class="visit-type-badge">${escapeHtml(ev.type)}</span>
           <span class="cal-event-title" data-cal-member="${escapeHtml(ev.memberId || '')}">${escapeHtml(ev.memberName)}</span>
+          ${ev.location ? `<span class="cal-event-meta"> · 📍 ${escapeHtml(ev.location)}</span>` : ''}
           ${ev.photo ? `<span title="첨부 사진">📷</span>` : ''}
         </div>
         <span class="cal-event-meta">담당: ${escapeHtml(ev.author || '-')}</span>
@@ -1837,7 +1891,7 @@ function renderCalendarDayEvents() {
             <button type="button" class="btn-inline-del" data-del-schedule="${ev.id}">삭제</button>
           </div>` : ''}
       </div>
-      <div class="cal-event-meta">${ev.time ? `⏰ ${escapeHtml(ev.time)} · ` : ''}담당: ${escapeHtml(ev.author)}</div>
+      <div class="cal-event-meta">${ev.time ? `⏰ ${escapeHtml(ev.time)} · ` : ''}${ev.location ? `📍 ${escapeHtml(ev.location)} · ` : ''}담당: ${escapeHtml(ev.author)}</div>
       ${ev.note ? `<div style="font-size:0.84rem;margin-top:4px;">${escapeHtml(ev.note)}</div>` : ''}
     </div>
   `).join('');
@@ -1849,10 +1903,10 @@ function openScheduleFormForEdit(scheduleId) {
   editingScheduleId = s.id;
   document.getElementById('calDateInput').value = s.date || calSelectedDate;
   document.getElementById('calTime').value = s.time || '14:00';
-  document.getElementById('calType').value = s.type || '가정심방';
+  syncTypeSelect(document.getElementById('calType'), document.getElementById('calTypeCustom'), s.type || '가정심방');
   document.getElementById('calMemberSelect').value = s.memberId || '';
   document.getElementById('calAuthor').value = s.author || '';
-  document.getElementById('calNote').value = s.note || '';
+  document.getElementById('calLocation').value = s.location || '';
   document.getElementById('calScheduleForm').classList.remove('hidden');
 }
 
@@ -1864,7 +1918,8 @@ document.getElementById('btnOpenCalendar').addEventListener('click', () => {
   ).join('');
   document.getElementById('calDateInput').value = calSelectedDate;
   document.getElementById('calTime').value = '14:00';
-  document.getElementById('calNote').value = '';
+  syncTypeSelect(document.getElementById('calType'), document.getElementById('calTypeCustom'), '가정심방');
+  document.getElementById('calLocation').value = '';
   document.getElementById('calScheduleForm').classList.remove('hidden');
   renderCalendar();
   document.getElementById('modalCalendar').classList.remove('hidden');
@@ -1902,7 +1957,8 @@ document.getElementById('btnToggleCalForm').addEventListener('click', () => {
   editingScheduleId = null;
   document.getElementById('calDateInput').value = calSelectedDate;
   document.getElementById('calTime').value = '14:00';
-  document.getElementById('calNote').value = '';
+  syncTypeSelect(document.getElementById('calType'), document.getElementById('calTypeCustom'), '가정심방');
+  document.getElementById('calLocation').value = '';
   document.getElementById('calScheduleForm').classList.toggle('hidden');
 });
 
@@ -1919,9 +1975,9 @@ document.getElementById('calScheduleForm').addEventListener('submit', (e) => {
 
   const dateVal = document.getElementById('calDateInput').value || calSelectedDate;
   const timeVal = document.getElementById('calTime').value;
-  const typeVal = document.getElementById('calType').value;
+  const typeVal = readTypeSelect(document.getElementById('calType'), document.getElementById('calTypeCustom'));
   const authorVal = document.getElementById('calAuthor').value.trim() || '담당자';
-  const noteVal = document.getElementById('calNote').value.trim();
+  const locationVal = document.getElementById('calLocation').value.trim();
 
   if (editingScheduleId) {
     const existing = schedules.find(s => s.id === editingScheduleId);
@@ -1932,7 +1988,7 @@ document.getElementById('calScheduleForm').addEventListener('submit', (e) => {
       existing.memberId = target.id;
       existing.memberName = target.name;
       existing.author = authorVal;
-      existing.note = noteVal;
+      existing.location = locationVal;
     }
     editingScheduleId = null;
     calSelectedDate = dateVal;
@@ -1946,7 +2002,7 @@ document.getElementById('calScheduleForm').addEventListener('submit', (e) => {
       memberId: target.id,
       memberName: target.name,
       author: authorVal,
-      note: noteVal
+      location: locationVal
     });
     calSelectedDate = dateVal;
     showToast(`${dateVal} ${target.name} 성도님 심방 일정이 공유되었습니다.`);
@@ -1956,6 +2012,7 @@ document.getElementById('calScheduleForm').addEventListener('submit', (e) => {
   e.target.reset();
   document.getElementById('calTime').value = '14:00';
   document.getElementById('calAuthor').value = '이목자 순장';
+  syncTypeSelect(document.getElementById('calType'), document.getElementById('calTypeCustom'), '가정심방');
   document.getElementById('calScheduleForm').classList.add('hidden');
   renderCalendar();
 });
