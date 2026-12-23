@@ -736,9 +736,25 @@ function openFaithEdit(m) {
 }
 
 let editingVisitId = null;
+let pendingVisitPhoto = '';
+
+function updateVisitPhotoPreview(dataUrl) {
+  pendingVisitPhoto = dataUrl || '';
+  const wrap = document.getElementById('visitPhotoPreviewWrap');
+  const img = document.getElementById('visitPhotoPreviewImg');
+  if (pendingVisitPhoto) {
+    img.src = pendingVisitPhoto;
+    wrap.classList.remove('hidden');
+  } else {
+    img.src = '';
+    wrap.classList.add('hidden');
+  }
+}
 
 function renderVisitationTab(m) {
   editingVisitId = null;
+  updateVisitPhotoPreview('');
+  document.getElementById('visitPhotoInput').value = '';
   document.getElementById('pinnedPrayerText').textContent = m.pinnedPrayer || '등록된 고정 기도제목이 없습니다.';
   document.getElementById('pinnedPrayerText').classList.remove('hidden');
   document.getElementById('pinnedPrayerEdit').classList.add('hidden');
@@ -766,6 +782,11 @@ function renderVisitationTab(m) {
         </div>
       </div>
       <p class="timeline-note">${escapeHtml(v.note)}</p>
+      ${v.photo ? `
+        <div class="timeline-photo-wrap">
+          <img src="${v.photo}" alt="심방 사진" class="timeline-photo" data-zoom-photo="${v.photo}" />
+        </div>
+      ` : ''}
       ${v.prayer ? `
         <div class="timeline-prayer ${v.answered ? 'answered' : ''}">
           <span>🙏 ${escapeHtml(v.prayer)}</span>
@@ -1170,6 +1191,23 @@ document.getElementById('btnSavePinned').addEventListener('click', () => {
 });
 
 // Visitation Form
+document.getElementById('visitPhotoInput').addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    const compressed = await compressAvatarImage(file, 800);
+    updateVisitPhotoPreview(compressed);
+  } catch (err) {
+    console.error('Visit photo error:', err);
+    showToast('사진을 불러오지 못했습니다.');
+  }
+});
+
+document.getElementById('btnRemoveVisitPhoto').addEventListener('click', () => {
+  document.getElementById('visitPhotoInput').value = '';
+  updateVisitPhotoPreview('');
+});
+
 document.getElementById('btnToggleVisitForm').addEventListener('click', () => {
   editingVisitId = null;
   const form = document.getElementById('visitForm');
@@ -1178,10 +1216,14 @@ document.getElementById('btnToggleVisitForm').addEventListener('click', () => {
   document.getElementById('visitAuthor').value = '이목자 순장';
   document.getElementById('visitNote').value = '';
   document.getElementById('visitPrayer').value = '';
+  document.getElementById('visitPhotoInput').value = '';
+  updateVisitPhotoPreview('');
   form.classList.toggle('hidden');
 });
 document.getElementById('btnCancelVisit').addEventListener('click', () => {
   editingVisitId = null;
+  document.getElementById('visitPhotoInput').value = '';
+  updateVisitPhotoPreview('');
   document.getElementById('visitForm').classList.add('hidden');
 });
 document.getElementById('visitForm').addEventListener('submit', (e) => {
@@ -1195,6 +1237,7 @@ document.getElementById('visitForm').addEventListener('submit', (e) => {
   const authorVal = document.getElementById('visitAuthor').value.trim() || '이목자 순장';
   const noteVal = document.getElementById('visitNote').value.trim();
   const prayerVal = document.getElementById('visitPrayer').value.trim();
+  const photoVal = pendingVisitPhoto || '';
 
   if (editingVisitId) {
     const existing = m.visitations.find(v => v.id === editingVisitId);
@@ -1204,6 +1247,7 @@ document.getElementById('visitForm').addEventListener('submit', (e) => {
       existing.author = authorVal;
       existing.note = noteVal;
       existing.prayer = prayerVal;
+      existing.photo = photoVal;
     }
     editingVisitId = null;
     showToast('심방 기록이 수정되었습니다.');
@@ -1215,6 +1259,7 @@ document.getElementById('visitForm').addEventListener('submit', (e) => {
       author: authorVal,
       note: noteVal,
       prayer: prayerVal,
+      photo: photoVal,
       answered: false
     });
     m.needsVisit = false;
@@ -1224,12 +1269,20 @@ document.getElementById('visitForm').addEventListener('submit', (e) => {
   saveMembers();
   e.target.reset();
   document.getElementById('visitAuthor').value = '이목자 순장';
+  updateVisitPhotoPreview('');
   renderMemberList();
   renderVisitationTab(m);
 });
 
-// Toggle Prayer Answered, Edit & Delete Visit
+// Toggle Prayer Answered, Photo Zoom, Edit & Delete Visit
 document.getElementById('visitTimeline').addEventListener('click', (e) => {
+  const zoomImg = e.target.closest('img[data-zoom-photo]');
+  if (zoomImg) {
+    document.getElementById('photoZoomImg').src = zoomImg.dataset.zoomPhoto;
+    document.getElementById('modalPhotoZoom').classList.remove('hidden');
+    return;
+  }
+
   const m = members.find(x => x.id === selectedId);
   if (!m) return;
 
@@ -1243,6 +1296,8 @@ document.getElementById('visitTimeline').addEventListener('click', (e) => {
     document.getElementById('visitAuthor').value = v.author || '이목자 순장';
     document.getElementById('visitNote').value = v.note || '';
     document.getElementById('visitPrayer').value = v.prayer || '';
+    document.getElementById('visitPhotoInput').value = '';
+    updateVisitPhotoPreview(v.photo || '');
     const form = document.getElementById('visitForm');
     form.classList.remove('hidden');
     form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -1718,36 +1773,30 @@ function renderCalendarMonthSummary() {
   document.getElementById('calMonthSummaryTitle').textContent = `📋 ${calYear}년 ${calMonth + 1}월 전체 심방 내역`;
 
   const allEvents = [];
-  schedules.forEach(s => {
-    if ((s.date || '').startsWith(ymPrefix)) {
-      allEvents.push({ ...s, kind: 'planned', prayer: '' });
-    }
-  });
   members.forEach(m => {
     (m.visitations || []).forEach(v => {
       if ((v.date || '').startsWith(ymPrefix)) {
         allEvents.push({
           id: v.id,
           date: v.date,
-          time: '',
           type: v.type,
           memberId: m.id,
           memberName: m.name,
           author: v.author,
           note: v.note,
           prayer: v.prayer || '',
-          kind: 'done'
+          photo: v.photo || ''
         });
       }
     });
   });
 
-  allEvents.sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.time || '').localeCompare(b.time || ''));
+  allEvents.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   document.getElementById('calMonthSummaryCount').textContent = `${allEvents.length}건`;
 
   const listEl = document.getElementById('calMonthSummaryList');
   if (allEvents.length === 0) {
-    listEl.innerHTML = `<div class="empty-state" style="padding:18px 10px;"><p>${calMonth + 1}월에 등록된 심방 일정 및 기록이 없습니다.</p></div>`;
+    listEl.innerHTML = `<div class="empty-state" style="padding:18px 10px;"><p>${calMonth + 1}월에 성도카드에서 기록된 심방 내역이 없습니다.</p></div>`;
     return;
   }
 
@@ -1755,9 +1804,10 @@ function renderCalendarMonthSummary() {
     <div class="cal-summary-row">
       <div class="cal-summary-top">
         <div>
-          <span class="cal-summary-date">${escapeHtml(ev.date.slice(5).replace('-', '.'))}${ev.time ? ' ' + escapeHtml(ev.time) : ''}</span>
-          <span class="visit-type-badge">${ev.kind === 'planned' ? '예정' : '완료'} · ${escapeHtml(ev.type)}</span>
+          <span class="cal-summary-date">${escapeHtml(ev.date.slice(5).replace('-', '.'))}</span>
+          <span class="visit-type-badge">${escapeHtml(ev.type)}</span>
           <span class="cal-event-title" data-cal-member="${escapeHtml(ev.memberId || '')}">${escapeHtml(ev.memberName)}</span>
+          ${ev.photo ? `<span title="첨부 사진">📷</span>` : ''}
         </div>
         <span class="cal-event-meta">담당: ${escapeHtml(ev.author || '-')}</span>
       </div>
@@ -1815,7 +1865,10 @@ document.getElementById('btnOpenCalendar').addEventListener('click', () => {
   sel.innerHTML = members.map(m =>
     `<option value="${m.id}">${escapeHtml(m.name)} (${escapeHtml(m.role)})</option>`
   ).join('');
-  document.getElementById('calScheduleForm').classList.add('hidden');
+  document.getElementById('calDateInput').value = calSelectedDate;
+  document.getElementById('calTime').value = '14:00';
+  document.getElementById('calNote').value = '';
+  document.getElementById('calScheduleForm').classList.remove('hidden');
   renderCalendar();
   document.getElementById('modalCalendar').classList.remove('hidden');
 });
@@ -1844,6 +1897,7 @@ document.getElementById('calGrid').addEventListener('click', (e) => {
   const cell = e.target.closest('.cal-cell[data-cal-date]');
   if (!cell) return;
   calSelectedDate = cell.dataset.calDate;
+  document.getElementById('calDateInput').value = calSelectedDate;
   renderCalendar();
 });
 
