@@ -228,6 +228,15 @@
                 <label>기도제목
                   <input type="text" id="visitPrayer" placeholder="함께 기도할 제목을 입력하세요" />
                 </label>
+                <div class="visit-photo-field">
+                  <label>사진 첨부 (선택)
+                    <input type="file" id="visitPhotoInput" accept="image/*" />
+                  </label>
+                  <div id="visitPhotoPreviewWrap" class="visit-photo-preview hidden">
+                    <img id="visitPhotoPreviewImg" src="" alt="심방 사진 미리보기" />
+                    <button type="button" id="btnRemoveVisitPhoto" class="btn btn-ghost btn-xs">사진 삭제</button>
+                  </div>
+                </div>
                 <div class="inline-actions">
                   <button type="button" id="btnCancelVisit" class="btn btn-ghost btn-sm">취소</button>
                   <button type="submit" class="btn btn-primary btn-sm">기록 저장</button>
@@ -658,6 +667,5 @@
       });
     }
   </script>
-<script src="auth-editor.js?v=1"></script>  
 </body>
 </html>
