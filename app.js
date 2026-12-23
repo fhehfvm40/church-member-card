@@ -735,7 +735,10 @@ function openFaithEdit(m) {
   };
 }
 
+let editingVisitId = null;
+
 function renderVisitationTab(m) {
+  editingVisitId = null;
   document.getElementById('pinnedPrayerText').textContent = m.pinnedPrayer || '등록된 고정 기도제목이 없습니다.';
   document.getElementById('pinnedPrayerText').classList.remove('hidden');
   document.getElementById('pinnedPrayerEdit').classList.add('hidden');
@@ -758,6 +761,7 @@ function renderVisitationTab(m) {
         </div>
         <div style="display:flex;align-items:center;gap:6px;">
           <span class="timeline-meta">기록: ${escapeHtml(v.author)}</span>
+          <button type="button" class="btn-inline-edit no-print" data-edit-visit="${v.id}" title="심방 기록 수정">수정</button>
           <button type="button" class="btn-inline-del no-print" data-del-visit="${v.id}" title="심방 기록 삭제">삭제</button>
         </div>
       </div>
@@ -1167,11 +1171,17 @@ document.getElementById('btnSavePinned').addEventListener('click', () => {
 
 // Visitation Form
 document.getElementById('btnToggleVisitForm').addEventListener('click', () => {
+  editingVisitId = null;
   const form = document.getElementById('visitForm');
   document.getElementById('visitDate').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('visitType').value = '가정심방';
+  document.getElementById('visitAuthor').value = '이목자 순장';
+  document.getElementById('visitNote').value = '';
+  document.getElementById('visitPrayer').value = '';
   form.classList.toggle('hidden');
 });
 document.getElementById('btnCancelVisit').addEventListener('click', () => {
+  editingVisitId = null;
   document.getElementById('visitForm').classList.add('hidden');
 });
 document.getElementById('visitForm').addEventListener('submit', (e) => {
@@ -1180,29 +1190,67 @@ document.getElementById('visitForm').addEventListener('submit', (e) => {
   if (!m) return;
 
   m.visitations = m.visitations || [];
-  m.visitations.unshift({
-    id: 'v_' + Date.now(),
-    date: document.getElementById('visitDate').value,
-    type: document.getElementById('visitType').value,
-    author: document.getElementById('visitAuthor').value.trim(),
-    note: document.getElementById('visitNote').value.trim(),
-    prayer: document.getElementById('visitPrayer').value.trim(),
-    answered: false
-  });
-  m.needsVisit = false;
+  const dateVal = document.getElementById('visitDate').value;
+  const typeVal = document.getElementById('visitType').value;
+  const authorVal = document.getElementById('visitAuthor').value.trim() || '이목자 순장';
+  const noteVal = document.getElementById('visitNote').value.trim();
+  const prayerVal = document.getElementById('visitPrayer').value.trim();
+
+  if (editingVisitId) {
+    const existing = m.visitations.find(v => v.id === editingVisitId);
+    if (existing) {
+      existing.date = dateVal;
+      existing.type = typeVal;
+      existing.author = authorVal;
+      existing.note = noteVal;
+      existing.prayer = prayerVal;
+    }
+    editingVisitId = null;
+    showToast('심방 기록이 수정되었습니다.');
+  } else {
+    m.visitations.unshift({
+      id: 'v_' + Date.now(),
+      date: dateVal,
+      type: typeVal,
+      author: authorVal,
+      note: noteVal,
+      prayer: prayerVal,
+      answered: false
+    });
+    m.needsVisit = false;
+    showToast('심방 기록이 추가되었습니다.');
+  }
+
   saveMembers();
   e.target.reset();
+  document.getElementById('visitAuthor').value = '이목자 순장';
   renderMemberList();
   renderVisitationTab(m);
-  showToast('심방 기록이 추가되었습니다.');
 });
 
-// Toggle Prayer Answered & Delete Visit
+// Toggle Prayer Answered, Edit & Delete Visit
 document.getElementById('visitTimeline').addEventListener('click', (e) => {
-  const delBtn = e.target.closest('button[data-del-visit]');
-  if (!delBtn) return;
   const m = members.find(x => x.id === selectedId);
   if (!m) return;
+
+  const editBtn = e.target.closest('button[data-edit-visit]');
+  if (editBtn) {
+    const v = (m.visitations || []).find(x => x.id === editBtn.dataset.editVisit);
+    if (!v) return;
+    editingVisitId = v.id;
+    document.getElementById('visitDate').value = v.date || '';
+    document.getElementById('visitType').value = v.type || '가정심방';
+    document.getElementById('visitAuthor').value = v.author || '이목자 순장';
+    document.getElementById('visitNote').value = v.note || '';
+    document.getElementById('visitPrayer').value = v.prayer || '';
+    const form = document.getElementById('visitForm');
+    form.classList.remove('hidden');
+    form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    return;
+  }
+
+  const delBtn = e.target.closest('button[data-del-visit]');
+  if (!delBtn) return;
   m.visitations = (m.visitations || []).filter(v => v.id !== delBtn.dataset.delVisit);
   saveMembers();
   renderVisitationTab(m);
