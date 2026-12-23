@@ -34,7 +34,8 @@ let journals = loadJournals();
 let selectedJournalId = null;
 let editingJournalId = null;
 let pdfPreviewMode = 'member'; // 'member' | 'journal'
-let syncVersion = 0;
+const SYNC_VERSION_KEY = 'grace_church_sync_version_v1';
+let syncVersion = Number(localStorage.getItem(SYNC_VERSION_KEY) || 0) || 0;
 
 // Calendar State
 const _now = new Date();
@@ -144,23 +145,28 @@ function saveLocalAll() {
   idbSet('members', members);
   idbSet('schedules', schedules);
   idbSet('journals', journals);
+  idbSet('syncVersion', syncVersion);
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
     localStorage.setItem(SCHEDULES_STORAGE_KEY, JSON.stringify(schedules));
     localStorage.setItem(JOURNALS_STORAGE_KEY, JSON.stringify(journals));
+    localStorage.setItem(SYNC_VERSION_KEY, String(syncVersion));
   } catch (e) {
     // Ignore 5MB localStorage limit since IndexedDB handles unlimited local storage
   }
 }
 
 function saveMembers() {
+  syncVersion = Math.max(syncVersion + 1, Date.now());
   saveLocalAll();
-  pushSharedState();
+  return pushSharedState();
 }
 
 function applyIncomingState(data) {
   if (!data || !data.version || data.version <= syncVersion) return;
   syncVersion = data.version;
+  idbSet('syncVersion', syncVersion);
+  try { localStorage.setItem(SYNC_VERSION_KEY, String(syncVersion)); } catch {}
   if (data.appTitle) {
     appTitle = data.appTitle;
     localStorage.setItem(TITLE_STORAGE_KEY, appTitle);
@@ -258,13 +264,15 @@ async function pullSharedState(isInitial = false) {
       const row = Array.isArray(rows) ? rows[0] : null;
       if (!row || !row.version) {
         if (isInitial) pushSharedState();
-      } else {
+      } else if (row.version > syncVersion) {
         applyIncomingState({
           version: row.version,
           appTitle: row.app_title,
           members: row.members,
           schedules: row.schedules
         });
+      } else if (isInitial && syncVersion > row.version) {
+        pushSharedState();
       }
     } catch (e) {
       console.warn('Supabase sync pull failed:', e);
@@ -737,6 +745,7 @@ function openFaithEdit(m) {
 
 let editingVisitId = null;
 let pendingVisitPhoto = '';
+let visitPhotoPromise = null;
 
 function updateVisitPhotoPreview(dataUrl) {
   pendingVisitPhoto = dataUrl || '';
@@ -1194,22 +1203,29 @@ document.getElementById('btnSavePinned').addEventListener('click', () => {
 document.getElementById('visitPhotoInput').addEventListener('change', async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
-  try {
-    const compressed = await compressAvatarImage(file, 800);
-    updateVisitPhotoPreview(compressed);
-  } catch (err) {
-    console.error('Visit photo error:', err);
-    showToast('사진을 불러오지 못했습니다.');
-  }
+  visitPhotoPromise = (async () => {
+    try {
+      const compressed = await compressAvatarImage(file, 480);
+      updateVisitPhotoPreview(compressed);
+    } catch (err) {
+      console.error('Visit photo error:', err);
+      showToast('사진을 불러오지 못했습니다.');
+    } finally {
+      visitPhotoPromise = null;
+    }
+  })();
+  await visitPhotoPromise;
 });
 
 document.getElementById('btnRemoveVisitPhoto').addEventListener('click', () => {
+  visitPhotoPromise = null;
   document.getElementById('visitPhotoInput').value = '';
   updateVisitPhotoPreview('');
 });
 
 document.getElementById('btnToggleVisitForm').addEventListener('click', () => {
   editingVisitId = null;
+  visitPhotoPromise = null;
   const form = document.getElementById('visitForm');
   document.getElementById('visitDate').value = new Date().toISOString().slice(0, 10);
   document.getElementById('visitType').value = '가정심방';
@@ -1222,12 +1238,14 @@ document.getElementById('btnToggleVisitForm').addEventListener('click', () => {
 });
 document.getElementById('btnCancelVisit').addEventListener('click', () => {
   editingVisitId = null;
+  visitPhotoPromise = null;
   document.getElementById('visitPhotoInput').value = '';
   updateVisitPhotoPreview('');
   document.getElementById('visitForm').classList.add('hidden');
 });
-document.getElementById('visitForm').addEventListener('submit', (e) => {
+document.getElementById('visitForm').addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (visitPhotoPromise) await visitPhotoPromise;
   const m = members.find(x => x.id === selectedId);
   if (!m) return;
 
@@ -1687,30 +1705,9 @@ document.getElementById('btnCopyShareLink').addEventListener('click', async () =
 
 // Visitation Calendar Modal
 function getEventsForDate(dateStr) {
-  const planned = schedules
+  return schedules
     .filter(s => s.date === dateStr)
     .map(s => ({ ...s, kind: 'planned' }));
-
-  const recorded = [];
-  members.forEach(m => {
-    (m.visitations || []).forEach(v => {
-      if (v.date === dateStr) {
-        recorded.push({
-          id: v.id,
-          date: v.date,
-          time: '',
-          type: v.type,
-          memberId: m.id,
-          memberName: m.name,
-          author: v.author,
-          note: v.note,
-          kind: 'done'
-        });
-      }
-    });
-  });
-
-  return [...planned, ...recorded];
 }
 
 function renderCalendar() {
@@ -2395,14 +2392,18 @@ document.getElementById('journalForm').addEventListener('submit', (e) => {
   renderAppTitle();
   updateCloudUi();
 
-  const [idbMembers, idbSchedules, idbJournals] = await Promise.all([
+  const [idbMembers, idbSchedules, idbJournals, idbSyncVersion] = await Promise.all([
     idbGet('members'),
     idbGet('schedules'),
-    idbGet('journals')
+    idbGet('journals'),
+    idbGet('syncVersion')
   ]);
   if (Array.isArray(idbMembers)) members = idbMembers;
   if (Array.isArray(idbSchedules)) schedules = idbSchedules.filter(x => x && x.id !== '__journals__');
   if (Array.isArray(idbJournals)) journals = idbJournals;
+  if (typeof idbSyncVersion === 'number' && idbSyncVersion > syncVersion) {
+    syncVersion = idbSyncVersion;
+  }
   if (!members.some(x => x.id === selectedId)) selectedId = members[0]?.id || null;
 
   renderMemberList();
