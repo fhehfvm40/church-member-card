@@ -1054,6 +1054,39 @@ input:focus, select:focus, textarea:focus {
   white-space: nowrap;
 }
 
+.visit-photo-field {
+  margin-top: 4px;
+}
+
+.visit-photo-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.visit-photo-preview img {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+
+.timeline-photo-wrap {
+  margin: 8px 0 6px;
+}
+
+.timeline-photo {
+  max-width: 180px;
+  max-height: 140px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  cursor: zoom-in;
+  display: block;
+}
+
 /* Modals */
 .modal-backdrop {
   position: fixed;
