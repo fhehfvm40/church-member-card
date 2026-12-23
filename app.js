@@ -1868,7 +1868,7 @@ function renderCalendarMonthSummary() {
         </div>
         <span class="cal-event-meta">담당: ${escapeHtml(ev.author || '-')}</span>
       </div>
-      ${ev.note ? `<div style="font-size:0.84rem;">${escapeHtml(ev.note)}</div>` : ''}
+      ${ev.note ? `<div style="font-size:0.84rem;white-space:pre-wrap;word-break:break-word;">${escapeHtml(ev.note)}</div>` : ''}
       ${ev.prayer ? `<div style="font-size:0.8rem;color:var(--primary);">🙏 ${escapeHtml(ev.prayer)}</div>` : ''}
     </div>
   `).join('');
