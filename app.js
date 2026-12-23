@@ -744,12 +744,15 @@ function openFaithEdit(m) {
 }
 
 function syncTypeSelect(selectEl, customEl, value) {
+  if (!selectEl) return;
   const val = value || '가정심방';
   const hasOption = Array.from(selectEl.options).some(opt => opt.value === val && opt.value !== '__custom__');
-  if (hasOption) {
-    selectEl.value = val;
-    customEl.value = '';
-    customEl.classList.add('hidden');
+  if (hasOption || !customEl) {
+    selectEl.value = hasOption ? val : '가정심방';
+    if (customEl) {
+      customEl.value = '';
+      customEl.classList.add('hidden');
+    }
   } else {
     selectEl.value = '__custom__';
     customEl.value = val;
@@ -758,15 +761,17 @@ function syncTypeSelect(selectEl, customEl, value) {
 }
 
 function readTypeSelect(selectEl, customEl) {
-  if (selectEl.value === '__custom__') {
+  if (!selectEl) return '가정심방';
+  if (selectEl.value === '__custom__' && customEl) {
     return customEl.value.trim() || '기타 심방';
   }
   return selectEl.value;
 }
 
-document.getElementById('visitType').addEventListener('change', () => {
+document.getElementById('visitType')?.addEventListener('change', () => {
   const sel = document.getElementById('visitType');
   const custom = document.getElementById('visitTypeCustom');
+  if (!sel || !custom) return;
   if (sel.value === '__custom__') {
     custom.classList.remove('hidden');
     custom.focus();
@@ -776,9 +781,10 @@ document.getElementById('visitType').addEventListener('change', () => {
   }
 });
 
-document.getElementById('calType').addEventListener('change', () => {
+document.getElementById('calType')?.addEventListener('change', () => {
   const sel = document.getElementById('calType');
   const custom = document.getElementById('calTypeCustom');
+  if (!sel || !custom) return;
   if (sel.value === '__custom__') {
     custom.classList.remove('hidden');
     custom.focus();
@@ -1906,7 +1912,8 @@ function openScheduleFormForEdit(scheduleId) {
   syncTypeSelect(document.getElementById('calType'), document.getElementById('calTypeCustom'), s.type || '가정심방');
   document.getElementById('calMemberSelect').value = s.memberId || '';
   document.getElementById('calAuthor').value = s.author || '';
-  document.getElementById('calLocation').value = s.location || '';
+  const calLocEl = document.getElementById('calLocation');
+  if (calLocEl) calLocEl.value = s.location || '';
   document.getElementById('calScheduleForm').classList.remove('hidden');
 }
 
@@ -1919,7 +1926,8 @@ document.getElementById('btnOpenCalendar').addEventListener('click', () => {
   document.getElementById('calDateInput').value = calSelectedDate;
   document.getElementById('calTime').value = '14:00';
   syncTypeSelect(document.getElementById('calType'), document.getElementById('calTypeCustom'), '가정심방');
-  document.getElementById('calLocation').value = '';
+  const calLocEl = document.getElementById('calLocation');
+  if (calLocEl) calLocEl.value = '';
   document.getElementById('calScheduleForm').classList.remove('hidden');
   renderCalendar();
   document.getElementById('modalCalendar').classList.remove('hidden');
